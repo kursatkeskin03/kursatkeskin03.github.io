@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sınav</title>
+<style>
+  html,body{margin:0;height:100%;background:#f3f6fb;overflow:hidden}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+</style>
+</head>
+<body>
+<!-- Sınav Uygulaması (Google Apps Script) bu sayfanın içinde açılır; böylece Google'ın gri uyarı şeridi görünmez.
+     ?o=... gibi parametreler olduğu gibi uygulamaya aktarılır. -->
+<iframe id="uyg" title="Sınav" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
+<script>
+  var UYG = "https://script.google.com/macros/s/AKfycbziXm8tL9CthdbJk_lelKXAZf-PI-YHvzDVt8WYb7bq00ultvudstrhI_NrOog2029nDQ/exec";
+  document.getElementById("uyg").src = UYG + (location.search || "");
+</script>
+</body>
+</html>
