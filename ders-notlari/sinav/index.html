@@ -16,11 +16,20 @@
 </head>
 <body>
 <!-- Sınav Uygulaması (Google Apps Script) bu sayfanın içinde açılır; böylece Google'ın gri uyarı şeridi görünmez.
-     ?o=... gibi parametreler olduğu gibi uygulamaya aktarılır. -->
+     Öğretmen bağlantısı (?o=...) bir kez açılınca anahtar O CİHAZDA saklanır: sonra kısayol/simge parametresiz açılsa da panel gelir.
+     Öğrenci karekodu (?k=...) her zaman öğrenci sayfasını açar. -->
 <iframe id="uyg" title="Sınav" allow="clipboard-read; clipboard-write; fullscreen"></iframe>
 <script>
   var UYG = "https://script.google.com/macros/s/AKfycbziXm8tL9CthdbJk_lelKXAZf-PI-YHvzDVt8WYb7bq00ultvudstrhI_NrOog2029nDQ/exec";
-  document.getElementById("uyg").src = UYG + (location.search || "");
+  var q = new URLSearchParams(location.search), ANAHTAR = "sv_ogretmen_anahtari";
+  function al() { try { return localStorage.getItem(ANAHTAR) || ""; } catch (e) { return ""; } }
+  function koy(v) { try { if (v) localStorage.setItem(ANAHTAR, v); else localStorage.removeItem(ANAHTAR); } catch (e) {} }
+  if (q.has("ogrenci")) { q.delete("ogrenci"); }                 // ?ogrenci : bu cihazda öğrenci sayfasını aç (anahtar silinmez)
+  else if (q.has("unut")) { koy(""); q.delete("unut"); }          // ?unut : bu cihazdaki öğretmen anahtarını sil
+  else if (q.get("o")) { koy(q.get("o")); }                       // öğretmen bağlantısı: anahtarı hatırla
+  else if (!q.get("k") && al()) { q.set("o", al()); }             // parametresiz açılış (kısayol): öğretmen paneli
+  var s = q.toString();
+  document.getElementById("uyg").src = UYG + (s ? "?" + s : "");
 </script>
 </body>
 </html>
