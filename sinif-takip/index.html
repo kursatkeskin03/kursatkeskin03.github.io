@@ -16,7 +16,7 @@ input,textarea{font:inherit;width:100%;padding:10px;border:1px solid #94a3b8;bor
 input[type=checkbox]{width:28px;height:28px;vertical-align:middle}.log{font-size:15px;max-height:130px;overflow:auto}
 </style></head><body>
 <header id="head"></header><main id="main"></main><dialog id="dlg"></dialog>
-<input type="file" id="photoIn" accept="image/*" hidden><input type="file" id="listIn" accept=".pdf,.xlsx,.csv,.txt" hidden><input type="file" id="photosIn" accept="image/*" multiple hidden><input type="file" id="restoreIn" accept=".json,application/json" hidden>
+<input type="file" id="photoIn" accept="image/*" hidden><input type="file" id="camIn" accept="image/*" capture="environment" hidden><input type="file" id="listIn" accept=".pdf,.xlsx,.csv,.txt" hidden><input type="file" id="photosIn" accept="image/*" multiple hidden><input type="file" id="restoreIn" accept=".json,application/json" hidden>
 <script>
 let S={classes:[]},cur=0,db,card=null;
 const $=id=>document.getElementById(id),dlg=$('dlg');
@@ -108,14 +108,14 @@ function openCard(s){
  const refresh=()=>{sc.textContent='Artı: '+count(s,1)+'   Eksi: '+count(s,-1);log.replaceChildren(...s.log.slice().reverse().map(x=>el('div',{textContent:x.d+'  '+(x.v>0?'+':'−')})))};
  show(el('img',{className:'photo',src:s.photo||'icon-192.png',alt:''}),
   el('h2',{style:'text-align:center',textContent:(s.no?s.no+' – ':'')+s.name}),
-  el('div',{className:'bar'},btn('📷 Resim ekle',()=>$('photoIn').click())),
+  el('div',{className:'bar'},btn('📷 Fotoğraf çek',()=>$('camIn').click()),btn('🖼️ Galeriden seç',()=>$('photoIn').click())),
   el('div',{className:'grid'},field('1. Sınav','e1'),field('2. Sınav','e2'),field('1. Performans','p1'),field('2. Performans','p2')),
   el('label',{},el('input',{type:'checkbox',checked:s.proje,onchange:e=>{s.proje=e.target.checked;save()}}),' Proje ödevi aldı'),
   sc,el('div',{className:'bar'},btn('+',()=>{mark(s,1);refresh()},'pm p'),btn('−',()=>{mark(s,-1);refresh()},'pm m'),btn('Son işareti geri al',()=>{undo(s);refresh()})),log,
   el('div',{className:'bar'},btn('Öğrenciyi sil',()=>{if(confirm(s.name+' silinsin mi?')){const c=S.classes[cur];c.students.splice(c.students.indexOf(s),1);save();dlg.close();render()}}),btn('Kapat',()=>dlg.close(),'on')));
  card=s;refresh();
 }
-$('photoIn').onchange=async e=>{const f=e.target.files[0],s=card;e.target.value='';if(!f||!s)return;s.photo=await shrink(f);save();openCard(s)};
+$('camIn').onchange=$('photoIn').onchange=async e=>{const f=e.target.files[0],s=card;e.target.value='';if(!f||!s)return;s.photo=await shrink(f);save();openCard(s)};
 function download(name,text,type){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});a.click()}
 function csv(){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  const rows=[['Sınıf','No','Ad Soyad','Artı','Eksi','1. Sınav','2. Sınav','1. Performans','2. Performans','Proje']];
