@@ -16,7 +16,7 @@ input,textarea{font:inherit;width:100%;padding:10px;border:1px solid #94a3b8;bor
 input[type=checkbox]{width:28px;height:28px;vertical-align:middle}.log{font-size:15px;max-height:130px;overflow:auto}
 </style></head><body>
 <header id="head"></header><main id="main"></main><dialog id="dlg"></dialog>
-<input type="file" id="photoIn" accept="image/*" hidden><input type="file" id="restoreIn" accept=".json,application/json" hidden>
+<input type="file" id="photoIn" accept="image/*" hidden><input type="file" id="listIn" accept=".pdf,.xlsx,.csv,.txt" hidden><input type="file" id="photosIn" accept="image/*" multiple hidden><input type="file" id="restoreIn" accept=".json,application/json" hidden>
 <script>
 let S={classes:[]},cur=0,db,card=null;
 const $=id=>document.getElementById(id),dlg=$('dlg');
@@ -39,7 +39,7 @@ function render(){
    el('span',{className:'score',textContent:'+'+count(s,1)+'  −'+count(s,-1)}),
    btn('+',()=>mark(s,1),'pm p'),btn('−',()=>mark(s,-1),'pm m')));
  }
- m.append(el('div',{className:'bar'},btn('Öğrenci ekle',()=>addStudents(c)),btn('Sınıfı sil',()=>{if(confirm(c.name+' sınıfı tüm kayıtlarıyla silinsin mi?')){S.classes.splice(cur,1);cur=0;save();render()}})));
+ m.append(el('div',{className:'bar'},btn('+ Tek öğrenci',()=>addOne(c)),btn('Toplu liste',()=>addStudents(c)),btn('Toplu resim',()=>$('photosIn').click()),btn('Öğrenci çıkar',()=>removeMany(c)),btn('Sınıfı sil',()=>{if(confirm(c.name+' sınıfı tüm kayıtlarıyla silinsin mi?')){S.classes.splice(cur,1);cur=0;save();render()}})));
 }
 function show(...kids){card=null;dlg.replaceChildren(...kids);if(!dlg.open)dlg.showModal()}
 function parse(text){return text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)[\s.\-;,)]+(.+)$/);return{no:m?m[1]:'',name:(m?m[2]:l).trim(),log:[],e1:'',e2:'',p1:'',p2:'',proje:false,photo:''}})}
@@ -47,10 +47,61 @@ function addClass(){
  const n=el('input',{placeholder:'Sınıf adı (örn. 11 B)'}),t=el('textarea',{rows:10,placeholder:'Her satıra bir öğrenci:\n125 Ali Yılmaz\n138 Ayşe Demir'});
  show(el('h3',{textContent:'Yeni sınıf'}),n,el('p'),t,el('div',{className:'bar'},btn('Kaydet',()=>{if(!n.value.trim())return n.focus();S.classes.push({name:n.value.trim(),students:parse(t.value)});cur=S.classes.length-1;save();dlg.close();render()},'on'),btn('Vazgeç',()=>dlg.close())));
 }
-function addStudents(c){
- const t=el('textarea',{rows:8,placeholder:'Her satıra: numara ad soyad'});
- show(el('h3',{textContent:'Öğrenci ekle'}),t,el('div',{className:'bar'},btn('Ekle',()=>{c.students.push(...parse(t.value));save();dlg.close();render()},'on'),btn('Vazgeç',()=>dlg.close())));
+function addNew(c,list){let n=0,k=0;for(const s of list){if(c.students.some(o=>s.no?o.no===s.no:o.name===s.name)){k++;continue}c.students.push(s);n++}save();render();return n+' öğrenci eklendi.'+(k?' '+k+' öğrenci listede zaten vardı, atlandı.':'')}
+function addOne(c){
+ const no=el('input',{placeholder:'Okul no',inputMode:'numeric'}),nm=el('input',{placeholder:'Ad Soyad'});
+ show(el('h3',{textContent:'Öğrenci ekle'}),no,el('p'),nm,el('div',{className:'bar'},btn('Ekle',()=>{const name=nm.value.trim();if(!name)return nm.focus();const s=parse(name)[0];s.no=no.value.trim();s.name=name;const r=addNew(c,[s]);dlg.close();alert(r)},'on'),btn('Vazgeç',()=>dlg.close())));
 }
+function addStudents(c,text=''){
+ const t=el('textarea',{rows:12,value:text,placeholder:'Her satıra: numara ad soyad'});
+ show(el('h3',{textContent:'Toplu liste ekle'}),el('p',{textContent:'Listeyi yapıştırın veya dosya seçin. Eklemeden önce kontrol edin.'}),t,el('div',{className:'bar'},btn('📄 PDF / Excel dosyası seç',()=>$('listIn').click()),btn('Ekle',()=>{const r=addNew(c,parse(t.value));dlg.close();alert(r)},'on'),btn('Vazgeç',()=>dlg.close())));
+}
+function removeMany(c){
+ const boxes=c.students.map(s=>[s,el('input',{type:'checkbox'})]);
+ show(el('h3',{textContent:'Öğrenci çıkar'}),...boxes.map(([s,x])=>el('label',{style:'display:block;padding:8px'},x,' '+s.no+' '+s.name)),el('div',{className:'bar'},btn('Seçilenleri çıkar',()=>{const out=boxes.filter(b=>b[1].checked).map(b=>b[0]);if(!out.length)return;if(confirm(out.length+' öğrenci tüm kayıtlarıyla silinsin mi?')){c.students=c.students.filter(s=>!out.includes(s));save();dlg.close();render()}},'on'),btn('Vazgeç',()=>dlg.close())));
+}
+async function unzip(file){
+ const buf=await file.arrayBuffer(),v=new DataView(buf),out={};let e=buf.byteLength-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+ let p=v.getUint32(e+16,true);for(let i=v.getUint16(e+10,true);i>0;i--){
+  const method=v.getUint16(p+10,true),size=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),off=v.getUint32(p+42,true),name=new TextDecoder().decode(new Uint8Array(buf,p+46,nl));
+  const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true),data=new Blob([new Uint8Array(buf,start,size)]);
+  if(/sharedStrings|worksheets\/sheet\d+\.xml$/.test(name))out[name]=await new Response(method?data.stream().pipeThrough(new DecompressionStream('deflate-raw')):data).text();
+  p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true)}
+ return out;
+}
+async function pdfRows(f){
+ const lib=await import('./pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc='./pdf.worker.min.mjs';
+ const doc=await lib.getDocument({data:await f.arrayBuffer()}).promise,rows=[];
+ for(let n=1;n<=doc.numPages;n++){const items=(await(await doc.getPage(n)).getTextContent()).items.filter(i=>i.str.trim()),lines=[];
+  for(const i of items){const y=i.transform[5];let l=lines.find(l=>Math.abs(l.y-y)<4);if(!l)lines.push(l={y,c:[]});l.c.push(i)}
+  lines.sort((a,b)=>b.y-a.y).forEach(l=>rows.push(l.c.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str)))}
+ return rows;
+}
+async function readRows(f){
+ if(/\.pdf$/i.test(f.name))return pdfRows(f);
+ if(/\.xlsx$/i.test(f.name)){
+  const z=await unzip(f),xml=t=>new DOMParser().parseFromString(t,'application/xml'),all=(n,t)=>[...n.getElementsByTagName(t)];
+  const str=z['xl/sharedStrings.xml']?all(xml(z['xl/sharedStrings.xml']),'si').map(x=>all(x,'t').map(t=>t.textContent).join('')):[];
+  const sheet=Object.keys(z).filter(k=>k.includes('worksheets')).sort()[0];
+  return all(xml(z[sheet]),'row').map(r=>all(r,'c').map(c=>{const t=c.getAttribute('t');if(t==='inlineStr')return c.textContent;const v=all(c,'v')[0]?.textContent??'';return t==='s'?str[+v]:v}));
+ }
+ if(!/\.(csv|txt)$/i.test(f.name))throw 0;
+ const b=await f.arrayBuffer();let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{t=new TextDecoder('windows-1254').decode(b)}
+ return t.split(/\r?\n/).map(l=>l.split(/[;,\t]/));
+}
+function rowsToText(rows){
+ return rows.map(r=>{const c=r.map(x=>String(x??'').trim()).filter(Boolean);
+  const i=c.findIndex(x=>/\p{L}{2}/u.test(x));if(i<0)return'';
+  const no=c.slice(0,i).filter(x=>/^\d+$/.test(x)).pop();if(!no)return c.length===1&&/^\d+\s/.test(c[0])?c[0]:'';
+  const name=c.slice(i).filter(x=>/\p{L}/u.test(x)&&!/^(erkek|kız|e|k)$/i.test(x)).join(' ');return no+' '+name}).filter(Boolean).join('\n');
+}
+$('listIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const t=rowsToText(await readRows(f));if(!t)throw 0;addStudents(S.classes[cur],t)}catch{alert('Liste okunamadı. Dosyayı PDF (taranmış olmayan) veya .xlsx olarak kaydedin ya da listeyi kopyalayıp yapıştırın.')}};
+async function shrink(f){const img=await createImageBitmap(f),k=Math.min(1,400/Math.max(img.width,img.height)),cv=el('canvas',{width:img.width*k,height:img.height*k});cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.8)}
+$('photosIn').onchange=async e=>{const files=[...e.target.files],c=S.classes[cur];e.target.value='';if(!files.length||!c)return;
+ const key=t=>t.toLocaleLowerCase('tr').replace(/[\s_\-.]+/g,'');let ok=0;const bad=[];
+ for(const f of files){const base=f.name.replace(/\.[^.]+$/,'').trim();const s=c.students.find(s=>s.no&&s.no===base)||c.students.find(s=>key(s.name)===key(base));
+  if(!s){bad.push(f.name);continue}try{s.photo=await shrink(f);ok++}catch{bad.push(f.name)}}
+ save();render();alert(ok+' resim yüklendi.'+(bad.length?'\nEşleşmeyen: '+bad.join(', '):''))};
 function openCard(s){
  const field=(label,key)=>el('label',{},label,el('input',{type:'number',min:0,max:100,inputMode:'numeric',value:s[key],oninput:e=>{let v=e.target.value;if(v!=='')v=String(Math.min(100,Math.max(0,+v)));if(v!==e.target.value)e.target.value=v;s[key]=v;save()}}));
  const sc=el('p',{style:'text-align:center;font-weight:700'}),log=el('div',{className:'log'});
@@ -64,9 +115,7 @@ function openCard(s){
   el('div',{className:'bar'},btn('Öğrenciyi sil',()=>{if(confirm(s.name+' silinsin mi?')){const c=S.classes[cur];c.students.splice(c.students.indexOf(s),1);save();dlg.close();render()}}),btn('Kapat',()=>dlg.close(),'on')));
  card=s;refresh();
 }
-$('photoIn').onchange=async e=>{const f=e.target.files[0],s=card;e.target.value='';if(!f||!s)return;
- const img=await createImageBitmap(f),k=Math.min(1,400/Math.max(img.width,img.height)),cv=el('canvas',{width:img.width*k,height:img.height*k});
- cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);s.photo=cv.toDataURL('image/jpeg',.8);save();openCard(s)};
+$('photoIn').onchange=async e=>{const f=e.target.files[0],s=card;e.target.value='';if(!f||!s)return;s.photo=await shrink(f);save();openCard(s)};
 function download(name,text,type){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});a.click()}
 function csv(){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  const rows=[['Sınıf','No','Ad Soyad','Artı','Eksi','1. Sınav','2. Sınav','1. Performans','2. Performans','Proje']];
