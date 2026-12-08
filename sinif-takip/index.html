@@ -14,11 +14,16 @@ input,textarea{font:inherit;width:100%;padding:10px;border:1px solid #94a3b8;bor
 .photo{width:130px;height:160px;border-radius:12px;object-fit:cover;background:#cbd5e1;display:block;margin:auto}
 .bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 input[type=checkbox]{width:28px;height:28px;vertical-align:middle}.log{font-size:15px;max-height:130px;overflow:auto}
+header[hidden]{display:none}.home{text-align:center;padding-top:8px}
+.logo{display:block;margin:0 auto;background:none;padding:0;min-width:90px;min-height:90px;color:#64748b}.logo img{max-width:170px;max-height:100px;display:block;padding-top:4px;mix-blend-mode:multiply}
+.tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin:24px 0}
+.tile{width:140px;height:140px;background:#1e3a8a;color:#fff;font-size:28px;font-weight:700;border-radius:14px}
+.actions{display:flex;flex-direction:column;align-items:center;gap:12px}.wide{width:min(300px,90%);height:56px;border:1px solid #94a3b8}
 </style></head><body>
 <header id="head"></header><main id="main"></main><dialog id="dlg"></dialog>
-<input type="file" id="photoIn" accept="image/*" hidden><input type="file" id="camIn" accept="image/*" capture="environment" hidden><input type="file" id="listIn" accept=".pdf,.xlsx,.csv,.txt" hidden><input type="file" id="photosIn" accept="image/*" multiple hidden><input type="file" id="restoreIn" accept=".json,application/json" hidden>
+<input type="file" id="photoIn" accept="image/*" hidden><input type="file" id="camIn" accept="image/*" capture="environment" hidden><input type="file" id="logoIn" accept="image/*" hidden><input type="file" id="listIn" accept=".pdf,.xlsx,.csv,.txt" hidden><input type="file" id="photosIn" accept="image/*" multiple hidden><input type="file" id="restoreIn" accept=".json,application/json" hidden>
 <script>
-let S={classes:[]},cur=0,db,card=null;
+let S={classes:[]},cur=-1,db,card=null;
 const $=id=>document.getElementById(id),dlg=$('dlg');
 function el(tag,props={},...kids){const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e}
 const btn=(t,f,c='')=>el('button',{textContent:t,onclick:f,className:c,type:'button'});
@@ -29,9 +34,15 @@ function mark(s,v){s.log.push({v,d:today()});save();render()}
 function undo(s){s.log.pop();save();render()}
 function render(){
  const c=S.classes[cur];
- $('head').replaceChildren(...S.classes.map((k,i)=>btn(k.name,()=>{cur=i;render()},i===cur?'on':'')),btn('+ Sınıf',addClass),btn('☰ Menü',menu));
- const m=$('main');m.replaceChildren();
- if(!c){m.append(el('p',{textContent:'Başlamak için "+ Sınıf" düğmesine dokunun.'}));return}
+ const m=$('main');m.replaceChildren();$('head').hidden=!c;
+ if(!c){
+  m.append(el('div',{className:'home'},
+   el('button',{type:'button',className:'logo',onclick:()=>$('logoIn').click()},el('img',{src:S.logo||'logo.png',alt:'KK logo'})),
+   el('h2',{textContent:'Sınıf Takip'}),
+   el('div',{className:'tiles'},...S.classes.map((k,i)=>btn(k.name,()=>{cur=i;render();scrollTo(0,0)},'tile'))),
+   el('div',{className:'actions'},btn('+ Sınıf',addClass,'wide on'),btn('☰ Menü',menu,'wide'))));
+  return}
+ $('head').replaceChildren(btn('⌂ Ana sayfa',()=>{cur=-1;render()}),...S.classes.map((k,i)=>btn(k.name,()=>{cur=i;render()},i===cur?'on':'')));
  m.append(el('h3',{textContent:c.name+' – '+c.students.length+' öğrenci'}));
  for(const s of c.students){
   m.append(el('div',{className:'row'},
@@ -39,7 +50,7 @@ function render(){
    el('span',{className:'score',textContent:'+'+count(s,1)+'  −'+count(s,-1)}),
    btn('+',()=>mark(s,1),'pm p'),btn('−',()=>mark(s,-1),'pm m')));
  }
- m.append(el('div',{className:'bar'},btn('+ Tek öğrenci',()=>addOne(c)),btn('Toplu liste',()=>addStudents(c)),btn('Toplu resim',()=>$('photosIn').click()),btn('Öğrenci çıkar',()=>removeMany(c)),btn('Sınıfı sil',()=>{if(confirm(c.name+' sınıfı tüm kayıtlarıyla silinsin mi?')){S.classes.splice(cur,1);cur=0;save();render()}})));
+ m.append(el('div',{className:'bar'},btn('+ Tek öğrenci',()=>addOne(c)),btn('Toplu liste',()=>addStudents(c)),btn('Toplu resim',()=>$('photosIn').click()),btn('Öğrenci çıkar',()=>removeMany(c)),btn('Sınıfı sil',()=>{if(confirm(c.name+' sınıfı tüm kayıtlarıyla silinsin mi?')){S.classes.splice(cur,1);cur=-1;save();render()}})));
 }
 function show(...kids){card=null;dlg.replaceChildren(...kids);if(!dlg.open)dlg.showModal()}
 function parse(text){return text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)[\s.\-;,)]+(.+)$/);return{no:m?m[1]:'',name:(m?m[2]:l).trim(),log:[],e1:'',e2:'',p1:'',p2:'',proje:false,photo:''}})}
@@ -116,6 +127,7 @@ function openCard(s){
  card=s;refresh();
 }
 $('camIn').onchange=$('photoIn').onchange=async e=>{const f=e.target.files[0],s=card;e.target.value='';if(!f||!s)return;s.photo=await shrink(f);save();openCard(s)};
+$('logoIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const img=await createImageBitmap(f),k=Math.min(1,300/Math.max(img.width,img.height)),cv=el('canvas',{width:img.width*k,height:img.height*k});cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);S.logo=cv.toDataURL('image/png');save();if(dlg.open)dlg.close();render()};
 function download(name,text,type){const a=el('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});a.click()}
 function csv(){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
  const rows=[['Sınıf','No','Ad Soyad','Artı','Eksi','1. Sınav','2. Sınav','1. Performans','2. Performans','Proje']];
@@ -123,8 +135,8 @@ function csv(){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+
  download('sinif-takip.csv','﻿'+rows.map(r=>r.map(q).join(';')).join('\n'),'text/csv')}
 function menu(){show(el('h3',{textContent:'Menü'}),el('div',{className:'bar'},
  btn('Yedek al',()=>download('sinif-yedek-'+today()+'.json',JSON.stringify(S),'application/json')),
- btn('Yedekten yükle',()=>$('restoreIn').click()),btn('Excel için dışa aktar',csv),btn('Kapat',()=>dlg.close(),'on')))}
-$('restoreIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.classes)||!d.classes.every(c=>Array.isArray(c.students)&&c.students.every(s=>Array.isArray(s.log))))throw 0;if(confirm('Mevcut bilgiler yedektekiyle değiştirilsin mi?')){S=d;cur=0;save();dlg.close();render()}}catch{alert('Bu dosya geçerli bir yedek değil.')}};
+ btn('Logo değiştir',()=>$('logoIn').click()),btn('Yedekten yükle',()=>$('restoreIn').click()),btn('Excel için dışa aktar',csv),btn('Kapat',()=>dlg.close(),'on')))}
+$('restoreIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.classes)||!d.classes.every(c=>Array.isArray(c.students)&&c.students.every(s=>Array.isArray(s.log))))throw 0;if(confirm('Mevcut bilgiler yedektekiyle değiştirilsin mi?')){S=d;cur=-1;save();dlg.close();render()}}catch{alert('Bu dosya geçerli bir yedek değil.')}};
 const rq=indexedDB.open('sinif-takip',1);rq.onupgradeneeded=()=>rq.result.createObjectStore('s');
 rq.onsuccess=()=>{db=rq.result;const g=db.transaction('s').objectStore('s').get('state');g.onsuccess=()=>{S=g.result||S;render()}};
 navigator.storage?.persist?.();
