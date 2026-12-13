@@ -64,6 +64,7 @@ textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px soli
 .hdr{position:absolute;left:12mm;right:12mm;top:9mm;height:13mm;display:flex;align-items:center;border-bottom:.5mm solid var(--acc)}
 .hdr img{height:10.5mm}
 .hdr .ht{flex:1;text-align:center;font-weight:700;font-size:15pt;color:var(--acc);padding:0 4mm}
+.hdr .kb{display:block;font-size:10pt;color:#c0392b;letter-spacing:.08em;margin-top:.5mm}
 .hdr .hs{width:24.7mm}
 .subl{position:absolute;left:12mm;right:12mm;top:24mm;font-size:10pt;color:#333;display:flex;justify-content:space-between}
 .pnum{position:absolute;left:0;right:0;bottom:6mm;text-align:center;font-size:9pt;color:#666}
@@ -313,7 +314,7 @@ function wizBuild(w,deg){
       const gen=F==='tan'?(deg?'(1/a)·(90° + t·180°) − b':'(1/a)·(π/2 + t·π) − b'):(deg?'(1/a)·t·180° − b':'(1/a)·t·π − b');
       const set=(x0?fa(x0)+' + ':'')+'t·'+fa(T);
       return`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ \\ { ${gen}, t ∈ ℤ } = ℝ \\ { ${set}, t ∈ ℤ }.\n• Görüntü kümesi ℝ'dir.\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Örten fonksiyondur, bire bir değildir.\n• Maksimum ve minimum değeri yoktur.`})()
-    :`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ, görüntü kümesi [r − |k|, r + |k|] = [${fv(r-ak)}, ${fv(r+ak)}].\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir.\n• Maksimum değeri r + |k| = ${fv(r+ak)}, minimum değeri r − |k| = ${fv(r-ak)}.`;
+    :`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ, görüntü kümesi [r − |k|, r + |k|] = [${fv(r-ak)}, ${fv(r+ak)}].\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir, örten değildir.\n• Maksimum değeri r + |k| = ${fv(r+ak)}, minimum değeri r − |k| = ${fv(r-ak)}.`;
   const G=(title,funcs,note,quiz)=>Object.assign({},win,{title,funcs,note,quiz:quiz||'',blank:!!w.student});
   const gk=tanLike?'':'   Görüntü kümesi: {__26}';
   const q1='Periyodu: {__20}'+gk,
@@ -357,6 +358,37 @@ function quizSVG(lines,nf,lh,H){let t='',d='',bx='';const n=lines.length;
       else{const s=nf*0.82;bx+=`<rect x="${x.toFixed(2)}" y="${(y-s*0.9).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="0.2"/>`;
         t+=`<text x="${(x+nf*1.15).toFixed(2)}" y="${y.toFixed(2)}">${esc(it.t)}</text>`}})});
   return`<g font-size="${nf}" fill="#1d2533">${t}</g><path d="${d}" stroke="#555" stroke-width="0.25" stroke-dasharray="0.25 0.75" stroke-linecap="round" fill="none"/><g fill="#fff" stroke="#333" stroke-width="0.25">${bx}</g>`}
+// Elle girilen grafik için cevapları sayısal olarak bulur
+function autoNote(g,deg){const fn=g.funcs.find(f=>f.show&&String(f.expr).trim());if(!fn)return'';
+  let f;try{f=compile(fn.expr,deg)}catch(e){return''}
+  const F=x=>{const y=f(x);return isFinite(y)?y:NaN};
+  const fv=v=>exact(v,B_VAL)??numTR(v,3),fa=v=>deg?numTR(v,2)+'°':fv(v);
+  const T=detectPeriod(F,deg);if(!T)return`${fname2(fn)} = ${pretty(fn.expr)} periyodik değildir; özellikleri grafikten incelenir.`;
+  const a0=0,Lw=T;
+  const n=4000;let mn=Infinity,mx=-Infinity,imn=0,imx=0,pv=NaN,small=false;const asy=[];
+  for(let i=0;i<=n;i++){const x=a0+Lw*i/n,y=F(x);
+    if(isNaN(y)){if(i>0&&i<n&&!asy.some(q=>Math.abs(q-x)<Lw/n*2))asy.push(x);pv=NaN;continue}
+    if(!isNaN(pv)&&Math.abs(y-pv)>100&&Math.sign(y)!==Math.sign(pv)){let l=x-Lw/n,r=x;const sl=Math.sign(pv);
+      for(let k=0;k<50;k++){const m=(l+r)/2,v=F(m);if(!isNaN(v)&&Math.sign(v)===sl)l=m;else r=m}asy.push((l+r)/2)}
+    if(Math.abs(y)<1e-2)small=true;
+    if(y<mn){mn=y;imn=i}if(y>mx){mx=y;imx=i}pv=y}
+  const br=asy.length>0;
+  const refine=(i,s)=>{let l=a0+Lw*(i-1)/n,r=a0+Lw*(i+1)/n;for(let k=0;k<80;k++){const m1=l+(r-l)/3,m2=r-(r-l)/3;if(s*F(m1)<s*F(m2))r=m2;else l=m1}return F((l+r)/2)};
+  if(!br){mx=refine(imx,-1);mn=refine(imn,1)}
+  const cl=v=>Math.abs(v)<1e-9?0:v;
+  const L=[`${fname2(fn)} = ${pretty(fn.expr)} için:`];
+  L.push('• Tanım kümesi '+(br?'ℝ \\ { '+asy.map(q=>(Math.abs(cl(q))<1e-9?'':fa(cl(q))+' + ')+'t·'+fa(T||Lw)).join(' ; ')+', t ∈ ℤ }':'ℝ')+'.');
+  const onto=br&&small;
+  L.push('• Görüntü kümesi '+(br?(onto?'ℝ':'grafikten okunur'):`[${fv(cl(mn))}, ${fv(cl(mx))}]`)+'.');
+  if(T)L.push('• Periyodu T = '+fa(T)+'.');
+  L.push('• '+(T?'Bire bir değildir':'Bire birlik grafikten incelenir')+', '+(onto?'örtendir':'örten değildir')+'.');
+  L.push(br?'• Maksimum ve minimum değeri yoktur.':`• Maksimum değeri ${fv(cl(mx))}, minimum değeri ${fv(cl(mn))}.`);
+  return L.join('\n')}
+// Boş (öğrenci) grafiklerin cevaplı kopyalarını sona, yeni sayfaya ekler
+function makeKey(){S.graphs=S.graphs.filter(g=>!g.key);const deg=S.unit==='deg';
+  const ks=S.graphs.filter(g=>g.blank).map(g=>{const c=JSON.parse(JSON.stringify(g));c.blank=false;c.key=true;
+    if(!String(c.note||'').trim())c.note=autoNote(c,deg);return c});
+  S.graphs.push(...ks);return ks.length}
 function wrapText(s,max){const out=[];String(s).split('\n').forEach(par=>{let line='';
   par.split(/\s+/).forEach(wd=>{if(!wd)return;if(line&&(line+' '+wd).length>max){out.push(line);line=wd}else line=line?line+' '+wd:wd});
   out.push(line)});return out}
@@ -556,12 +588,14 @@ function renderPages(){
   const per=+S.per,[c,r]=LAYOUT[S.orient][per];
   const M=12,top=S.sub?32:26,bottom=PH-(S.pnum?13:9),gap=5;
   const W=(PW-2*M-(c-1)*gap)/c,H=(bottom-top-(r-1)*gap)/r;
-  const n=Math.ceil(S.graphs.length/per);let h='';
-  for(let pg=0;pg<n;pg++){
+  const PG=[];S.graphs.forEach((g,gi)=>{const cur=PG[PG.length-1];
+    if(!cur||cur.length===per||(g.key&&gi>0&&!S.graphs[gi-1].key))PG.push([gi]);else cur.push(gi)});
+  const n=PG.length;let h='';
+  for(let pg=0;pg<n;pg++){const isKey=PG[pg].every(gi=>S.graphs[gi].key);
     h+=`<div class="page" style="width:${PW}mm;height:${PH}mm">`;
-    h+=`<div class="hdr">${S.logo?`<img src="${LOGO}" alt="">`:''}<div class="ht">${esc(S.title)}</div>${S.logo?'<div class="hs"></div>':''}</div>`;
-    if(S.sub)h+=`<div class="subl"><span>Adı Soyadı: ..........................................</span><span>Sınıf: ..........</span><span>No: ........</span><span>Tarih: ..... / ..... / ..........</span></div>`;
-    for(let k=0;k<per;k++){const gi=pg*per+k;if(gi>=S.graphs.length)break;
+    h+=`<div class="hdr">${S.logo?`<img src="${LOGO}" alt="">`:''}<div class="ht">${esc(S.title)}${isKey?'<span class="kb">CEVAP ANAHTARI</span>':''}</div>${S.logo?'<div class="hs"></div>':''}</div>`;
+    if(S.sub&&!isKey)h+=`<div class="subl"><span>Adı Soyadı: ..........................................</span><span>Sınıf: ..........</span><span>No: ........</span><span>Tarih: ..... / ..... / ..........</span></div>`;
+    for(let k=0;k<PG[pg].length;k++){const gi=PG[pg][k];
       const col=k%c,row=Math.floor(k/c);
       h+=`<div class="pan${gi===S.sel?' sel':''}" data-gi="${gi}" style="left:${M+col*(W+gap)}mm;top:${top+row*(H+gap)}mm;width:${W}mm;height:${H}mm">${graphSVG(S.graphs[gi],W,H,deg,S.frame)}</div>`}
     if(S.pnum)h+=`<div class="pnum">${pg+1} / ${n}</div>`;
@@ -579,7 +613,7 @@ const PRESETS=['sin(x)','cos(x)','tan(x)','cot(x)','sec(x)','csc(x)','arcsin(x)'
 const opt=(list,v)=>list.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('');
 const ck=(attr,v,t)=>`<label class="ck"><input type="checkbox" ${attr}${v?' checked':''}> ${t}</label>`;
 function glabel(g){return g.title||g.funcs.map(f=>fname2(f)+' = '+pretty(f.expr)).join(' ; ')}
-function glist(g,i){const t=glabel(g);return esc(/^\d+\./.test(t)?t:(i+1)+'. '+t)}
+function glist(g,i){const t=glabel(g);return esc((/^\d+\./.test(t)?t:(i+1)+'. '+t)+(g.key?' — cevap':''))}
 function wizRules(F,deg){
   const P=F==='tan'||F==='cot'?(deg?'180°':'π'):(deg?'360°':'2π');
   return`<ol>
@@ -604,6 +638,7 @@ function sidebar(){
    <label>Çıktı<select data-w="mode">${opt([['steps','Adım adım (6 grafik: f, m, n, s, g, sonuç)'],['overlay','Tüm adımlar tek grafikte'],['final','Yalnız f ve g']],w.mode)}</select></label>
    ${ck('data-w="per"',w.per!==false,'Bir periyot düz, diğer kısımlar noktalı')}
    ${ck('data-w="student"',w.student,'Öğrenci kâğıdı: eğriler gizli, özellikler boş (öğrenci doldurur)')}
+   ${w.student?ck('data-w="key"',w.key!==false,'Sona cevap anahtarı sayfası ekle'):''}
    ${ck('data-w="replace"',w.replace,'Mevcut grafiklerin yerine koy')}
    <div class="btns"><button class="pri" data-act="wiz">Grafikleri oluştur</button></div>
    <div class="err" id="wizErr" style="margin-left:0"></div>
@@ -618,6 +653,8 @@ function sidebar(){
   <section><h2>Grafikler (${S.graphs.length})</h2>
    <div class="glist">${S.graphs.map((x,i)=>`<button class="gi${i===S.sel?' on':''}" data-act="sel" data-i="${i}">${glist(x,i)}</button>`).join('')}</div>
    <div class="btns"><button data-act="addG">+ Yeni grafik</button><button data-act="dupG">Kopyala</button><button data-act="upG" title="Yukarı">↑</button><button data-act="downG" title="Aşağı">↓</button><button data-act="delG" class="danger">Sil</button></div>
+   <div class="btns"><button data-act="mkKey">Cevap anahtarı ekle / güncelle</button>${S.graphs.some(x=>x.key)?'<button data-act="rmKey" class="danger">Cevap anahtarını kaldır</button>':''}</div>
+   <div class="hint" id="keyMsg">“Boş düzlem” grafiklerinin cevaplı kopyaları yeni sayfada “Cevap Anahtarı” başlığıyla eklenir.</div>
   </section>
   <section><h2>Grafik ${S.sel+1}</h2>
    <label>Başlık (isteğe bağlı)<input data-g="title" value="${esc(g.title)}"></label>
@@ -664,7 +701,7 @@ function convertUnit(toDeg){S.graphs.forEach(g=>{['xmin','xmax','xstep'].forEach
 
 const side=document.getElementById('side');
 side.addEventListener('input',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;
-  if(t.dataset.w){S.wiz[t.dataset.w]=v;if(t.dataset.w==='fn'){sidebar();return}wizPreview();return}
+  if(t.dataset.w){S.wiz[t.dataset.w]=v;if(t.dataset.w==='fn'||t.dataset.w==='student'){sidebar();return}wizPreview();return}
   if(t.dataset.k){if(t.dataset.k==='unit'){if(v!==S.unit)convertUnit(v==='deg');S.unit=v;full();return}
     S[t.dataset.k]=t.dataset.k==='per'?+v:v;if(t.tagName==='SELECT'||t.type==='checkbox')full();else soon();return}
   const g=S.graphs[S.sel];
@@ -679,7 +716,11 @@ side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
     if(S.wiz.replace){S.graphs=gs;S.sel=0;if(S.wiz.mode==='steps')S.per=6;
       if(/^g\(x\) = k·\w+\[a\(x \+ b\)\] \+ r/.test(S.title))S.title=`g(x) = k·${S.wiz.fn}[a(x + b)] + r Fonksiyonunun Grafiği`}
     else{G.splice(S.sel+1,0,...gs);S.sel++}
+    if(S.wiz.student&&S.wiz.key!==false)makeKey();
     lastF=0;full();if(window.innerWidth<=820)view(true);return}
+  if(a==='mkKey'){const c=makeKey();S.sel=Math.min(S.sel,S.graphs.length-1);full();
+    const m=document.getElementById('keyMsg');if(m)m.textContent=c?c+' grafiğin cevaplı kopyası son sayfalara eklendi.':'Önce bir grafikte “Boş düzlem” seçeneğini işaretleyin.';return}
+  if(a==='rmKey'){S.graphs=S.graphs.filter(g=>!g.key);if(!S.graphs.length)S.graphs=[newGraph('sin(x)')];S.sel=Math.min(S.sel,S.graphs.length-1);full();return}
   if(a==='qdef'){g.quiz=QUIZ_GENEL.replace(/\\n/g,'\n');full();return}
   if(a==='sel'){S.sel=+b.dataset.i;lastF=0}
   else if(a==='addG'){const deg=S.unit==='deg';G.splice(S.sel+1,0,newGraph('sin(x)',deg?{xmin:'-360',xmax:'360',xstep:'90'}:{}));S.sel++}
