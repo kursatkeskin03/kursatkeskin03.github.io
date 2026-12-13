@@ -670,7 +670,7 @@ function sidebar(){
   </section>
   <section><h2>Grafikler (${S.graphs.length})</h2>
    <div class="glist">${S.graphs.map((x,i)=>`<button class="gi${i===S.sel?' on':''}" data-act="sel" data-i="${i}">${glist(x,i)}</button>`).join('')}</div>
-   <div class="btns"><button data-act="addG">+ Yeni grafik</button><button data-act="dupG">Kopyala</button><button data-act="upG" title="Yukarı">↑</button><button data-act="downG" title="Aşağı">↓</button><button data-act="delG" class="danger">Sil</button></div>
+   <div class="btns"><button data-act="addG">+ Yeni grafik</button><button data-act="dupG">Kopyala</button><button data-act="upG" title="Yukarı">↑</button><button data-act="downG" title="Aşağı">↓</button><button data-act="delG" class="danger">Sil</button><button data-act="delAll" class="danger">Tümünü sil</button></div>
    <div class="btns"><button data-act="mkKey">Cevap anahtarı ekle / güncelle</button>${S.graphs.some(x=>x.key)?'<button data-act="rmKey" class="danger">Cevap anahtarını kaldır</button>':''}</div>
    <div class="hint" id="keyMsg">“Boş düzlem” grafiklerinin cevaplı kopyaları yeni sayfada “Cevap Anahtarı” başlığıyla eklenir.</div>
   </section>
@@ -738,6 +738,8 @@ side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
     lastF=0;full();if(window.innerWidth<=820)view(true);return}
   if(a==='mkKey'){const c=makeKey();S.sel=Math.min(S.sel,S.graphs.length-1);full();
     const m=document.getElementById('keyMsg');if(m)m.textContent=c?c+' grafiğin cevaplı kopyası son sayfalara eklendi.':'Önce bir grafikte “Boş düzlem” seçeneğini işaretleyin.';return}
+  if(a==='delAll'){if(!confirm('Tüm grafikler ('+S.graphs.length+') silinsin mi? Sayfa ayarları korunur.'))return;
+    S.graphs=[newGraph('sin(x)',S.unit==='deg'?{xmin:'-360',xmax:'360',xstep:'90'}:{})];S.sel=0;lastF=0;full();return}
   if(a==='rmKey'){S.graphs=S.graphs.filter(g=>!g.key);if(!S.graphs.length)S.graphs=[newGraph('sin(x)')];S.sel=Math.min(S.sel,S.graphs.length-1);full();return}
   if(a==='qdef'){g.quiz=QUIZ_GENEL.replace(/\\n/g,'\n');full();return}
   if(a==='sel'){S.sel=+b.dataset.i;lastF=0}
