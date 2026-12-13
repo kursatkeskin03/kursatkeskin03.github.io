@@ -33,8 +33,8 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:
 button.pri:hover{background:#173d7c}
 button.danger{color:#b03a2e}
 .btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-.glist{display:flex;flex-direction:column;gap:3px;max-height:190px;overflow-y:auto}
-.gi{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.glist{display:flex;flex-direction:column;gap:3px;max-height:260px;overflow-y:auto}
+.gi{flex:none;min-height:28px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gi.on{background:#e3ecfa;border-color:var(--acc);font-weight:600}
 .fn{display:flex;gap:4px;align-items:center;margin-top:5px}
 .fn input[type=color]{width:30px;height:30px;padding:0;border:1px solid #c5cdd9;border-radius:5px;flex:none}
@@ -631,7 +631,7 @@ const PRESETS=['sin(x)','cos(x)','tan(x)','cot(x)','sec(x)','csc(x)','arcsin(x)'
 const opt=(list,v)=>list.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('');
 const ck=(attr,v,t)=>`<label class="ck"><input type="checkbox" ${attr}${v?' checked':''}> ${t}</label>`;
 function glabel(g){return g.title||g.funcs.map(f=>fname2(f)+' = '+pretty(f.expr)).join(' ; ')}
-function glist(g,i){const t=glabel(g);return esc((/^\d+\./.test(t)?t:(i+1)+'. '+t)+(g.key?' — cevap':''))}
+function glist(g,i){return '<b>'+(i+1)+'</b> · '+esc(glabel(g)+(g.key?' — cevap':''))}
 function wizRules(F,deg){
   const P=F==='tan'||F==='cot'?(deg?'180°':'π'):(deg?'360°':'2π');
   return`<ol>
