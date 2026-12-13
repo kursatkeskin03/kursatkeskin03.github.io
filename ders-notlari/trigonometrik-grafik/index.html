@@ -267,7 +267,7 @@ function wizBuild(w,deg){
   const fv=v=>exact(v,B_VAL)??numTR(v,3), fa=v=>deg?numTR(v,2)+'°':fv(v);
   const ak=Math.abs(k),aa=Math.abs(a);
   // x penceresi ve adımı
-  const half=Math.max(2*U,T);let lo=Math.min(0,-b)-half,hi=Math.max(0,-b)+half;
+  const half=tanLike?Math.max(U,2*T):Math.max(2*U,T);let lo=Math.min(0,-b)-half,hi=Math.max(0,-b)+half;
   const cands=[2,1,1/2,1/4,1/6,1/12].map(c=>c*U),div=(v,c)=>Math.abs(v/c-Math.round(v/c))<1e-9;
   let st=cands.find(c=>(hi-lo)/c<=24&&div(b,c)&&div(T/4,c))||cands.slice().reverse().find(c=>(hi-lo)/c<=16)||U;
   lo=Math.floor(lo/st+1e-9)*st;hi=Math.ceil(hi/st-1e-9)*st;
@@ -298,7 +298,10 @@ function wizBuild(w,deg){
   if(!tanLike)n5+=` Görüntü kümesi [${fv(r-ak)}, ${fv(r+ak)}].`;
   const pz=deg?(F==='tan'?'90° + n·180°':'n·180°'):(F==='tan'?'π/2 + nπ':'nπ');
   const sum=tanLike
-    ?`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi: ${pretty(E.arg)} ≠ ${pz} (n ∈ ℤ) olan gerçek sayılar; görüntü kümesi ℝ.\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir; en büyük ve en küçük değeri yoktur.`
+    ?(()=>{let x0=(F==='tan'?U/2:0)/a-b;x0=x0-Math.floor(x0/T+1e-9)*T;if(Math.abs(x0-T)<1e-9||Math.abs(x0)<1e-9)x0=0;
+      const gen=F==='tan'?(deg?'(1/a)·(90° + t·180°) − b':'(1/a)·(π/2 + t·π) − b'):(deg?'(1/a)·t·180° − b':'(1/a)·t·π − b');
+      const set=(x0?fa(x0)+' + ':'')+'t·'+fa(T);
+      return`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ \\ { ${gen}, t ∈ ℤ } = ℝ \\ { ${set}, t ∈ ℤ }.\n• Görüntü kümesi ℝ'dir.\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Örten fonksiyondur, bire bir değildir.\n• Maksimum ve minimum değeri yoktur.`})()
     :`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ, görüntü kümesi [r − |k|, r + |k|] = [${fv(r-ak)}, ${fv(r+ak)}].\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir.\n• Maksimum değeri r + |k| = ${fv(r+ak)}, minimum değeri r − |k| = ${fv(r-ak)}.`;
   const G=(title,funcs,note)=>Object.assign({},win,{title,funcs,note});
   const t3=is1(aa)?'3. Yatayda değişiklik yok':aa>1?'3. Yatayda sıkıştırma':'3. Yatayda germe';
@@ -577,7 +580,8 @@ side.addEventListener('focusin',e=>{const f=e.target.dataset.f;if(f)lastF=+f.spl
 side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,G=S.graphs,g=G[S.sel];
   if(a==='wiz'){let gs;try{gs=wizBuild(S.wiz,S.unit==='deg')}catch(err){wizPreview();return}
-    if(S.wiz.replace){S.graphs=gs;S.sel=0;if(S.wiz.mode==='steps')S.per=6}
+    if(S.wiz.replace){S.graphs=gs;S.sel=0;if(S.wiz.mode==='steps')S.per=6;
+      if(/^g\(x\) = k·\w+\[a\(x \+ b\)\] \+ r/.test(S.title))S.title=`g(x) = k·${S.wiz.fn}[a(x + b)] + r Fonksiyonunun Grafiği`}
     else{G.splice(S.sel+1,0,...gs);S.sel++}
     lastF=0;full();if(window.innerWidth<=820)view(true);return}
   if(a==='sel'){S.sel=+b.dataset.i;lastF=0}
