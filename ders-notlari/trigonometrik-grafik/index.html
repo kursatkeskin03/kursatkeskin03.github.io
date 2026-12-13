@@ -42,6 +42,9 @@ button.danger{color:#b03a2e}
 .fn select{width:78px;flex:none}
 .fn button{padding:4px 8px;flex:none}
 textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px solid #c5cdd9;border-radius:5px;font:inherit;font-size:13px;resize:vertical}
+.pr{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:1px 0 4px 34px;font-size:12px;color:#4a5568}
+.pr label.ck{font-size:12px;margin:0}
+.pr input:not([type=checkbox]){width:62px;padding:3px 5px!important;font-size:12px!important}
 .fn .nm{width:34px;flex:none;text-align:center;padding:5px 2px!important}
 .wiz{background:#f3f7fd;border:1px solid #cfdcf0;border-radius:8px;padding:10px 10px 6px;margin-bottom:10px}
 .wf{font-family:"Cambria Math",Cambria,"Times New Roman",serif;font-size:17px;color:var(--acc);text-align:center;margin:2px 0 8px}
@@ -243,7 +246,7 @@ function fname2(fn){const n=String(fn.name||'').trim();return n?n+'(x)':'y'}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 
 /* ================= Dönüşümle çizim: g(x) = k·F[a(x+b)] + r ================= */
-const DEFWIZ={fn:'sin',k:'2',a:'2',b:'π/4',r:'1',mode:'steps',replace:true};
+const DEFWIZ={fn:'sin',k:'2',a:'2',b:'π/4',r:'1',mode:'steps',replace:true,per:true};
 function wizExprs(w){
   const F=w.fn,k=val(w.k),a=val(w.a),b=val(w.b),r=val(w.r);
   if([k,a,b,r].some(v=>v===null))throw new Error('k, a, b ve r sayı olmalı (π kullanılabilir: π/3, -2π …).');
@@ -279,7 +282,12 @@ function wizBuild(w,deg){
   const win={xmin:xs(lo),xmax:xs(hi),xstep:xs(st),ymin:String(ylo),ymax:String(yhi),ystep:(yhi-ylo)<=14?'1':'',
     grid:'major',legend:'tr',asym:true,crit:false,critLbl:false,blank:false};
   const REF='#8a94a3',C={f:'#1f4e9c',m:'#117a8b',n:'#8e44ad',s:'#d35400',g:'#c0392b'};
-  const fo=(name,expr,ref)=>({name,expr,color:ref?REF:C[name],dash:ref?'dash':'solid',show:true});
+  // Esas periyot aralığı: u = a(x + b) için sin/cos [0, 2π], tan (−π/2, π/2), cot (0, π)
+  const u0=F==='tan'?-U/2:0,u1=F==='tan'?U/2:F==='cot'?U:2*U;
+  const nr=[u0/a-b,u1/a-b].sort((p,q)=>p-q);
+  const RG={f:[u0,u1],m:[u0-b,u1-b],n:nr,s:nr,g:nr};
+  const fo=(name,expr,ref)=>{const o={name,expr,color:ref?REF:C[name],dash:ref?'dash':'solid',show:true};
+    if(!ref&&w.per!==false){o.per=true;o.p0=xs(RG[name][0]);o.p1=xs(RG[name][1])}return o};
   const perTxt=deg?(tanLike?'180°':'360°'):(tanLike?'π':'2π');
   const n1=`f(x) = ${F} x referans fonksiyonudur. Periyodu ${perTxt}, görüntü kümesi ${tanLike?'ℝ':'[−1, 1]'}.`;
   const n2=is0(b)?'b = 0 olduğundan öteleme yapılmaz: m(x) = f(x).'
@@ -319,7 +327,7 @@ function wrapText(s,max){const out=[];String(s).split('\n').forEach(par=>{let li
 
 /* ================= Durum ================= */
 const COLORS=['#1f4e9c','#c0392b','#1e8449','#8e44ad','#d35400','#117a8b'];
-function newGraph(expr,o={}){return Object.assign({title:'',funcs:[{expr,color:COLORS[0],dash:'solid',show:true}],
+function newGraph(expr,o={}){return Object.assign({title:'',funcs:[{expr,color:COLORS[0],dash:'solid',show:true,per:true}],
   xmin:'-2π',xmax:'2π',xstep:'π/2',ymin:'-2',ymax:'2',ystep:'1',grid:'major',legend:'tr',asym:true,crit:false,critLbl:false,blank:false},o)}
 function defaults(){return{title:'g(x) = k·sin[a(x + b)] + r Fonksiyonunun Grafiği',sub:true,orient:'portrait',per:6,unit:'rad',logo:true,pnum:true,frame:true,sel:0,
   wiz:Object.assign({},DEFWIZ),graphs:wizBuild(DEFWIZ,false)}}
@@ -339,6 +347,29 @@ function niceAutoStep(span,deg,isX){
 function ticks(a,b,step){const out=[];const i0=Math.ceil(a/step-1e-9),i1=Math.floor(b/step+1e-9);
   for(let i=i0;i<=i1;i++)out.push({i,v:i*step});return out}
 
+// Fonksiyonun esas periyodunu sayısal olarak bulur (U·m/d biçimindeki adaylar arasından)
+function detectPeriod(F,deg){const U=deg?180:PI,c=[];
+  for(let d=1;d<=12;d++)for(let m=1;m<=96;m++){const v=m/d;if(v<=8&&!c.some(x=>Math.abs(x-v)<1e-9))c.push(v)}
+  c.sort((a,b)=>a-b);const xs=[];for(let i=0;i<37;i++)xs.push((-2.7+i*0.1531)*U);
+  for(const v of c){const T=v*U;let ok=0,bad=false;
+    for(const x of xs){const a=F(x),b=F(x+T);if(isNaN(a)||isNaN(b)||Math.abs(a)>1e6)continue;
+      if(Math.abs(a-b)>1e-6*Math.max(1,Math.abs(a))){bad=true;break}ok++}
+    if(!bad&&ok>=10)return T}
+  return null}
+// Düz çizilecek periyot aralığı: elle verilmişse o, yoksa [0, T] (içinde asimptot varsa asimptotlar arası)
+function periodRange(fn,F,deg,span){
+  const a=String(fn.p0??'').trim()?val(fn.p0):null,b=String(fn.p1??'').trim()?val(fn.p1):null;
+  if(a!==null&&b!==null&&b>a)return[a,b];
+  const T=detectPeriod(F,deg);if(!T)return null;
+  if(a!==null)return[a,a+T];
+  let s=0,pv=F(0);const n=400;
+  for(let i=1;i<n;i++){const x=T*i/n,y=F(x);
+    if(isNaN(y)||(isFinite(pv)&&Math.abs(y-pv)>span*3&&Math.sign(y)!==Math.sign(pv))){
+      let l=T*(i-1)/n,r=x;const sl=Math.sign(pv);
+      for(let k=0;k<50;k++){const m=(l+r)/2,v=F(m);if(!isNaN(v)&&Math.sign(v)===sl)l=m;else r=m}
+      s=(l+r)/2-T;break}
+    pv=y}
+  return[s,s+T]}
 function graphSVG(g,W,H,deg,frame){
   const id='c'+(++uid);
   const fs=Math.max(2.3,Math.min(3.4,Math.min(W,H)/40));
@@ -419,6 +450,19 @@ function graphSVG(g,W,H,deg,frame){
       const yc=Math.min(hi,Math.max(lo,y));
       d+=(pen?'L':'M')+f2(X(x))+' '+f2(Y(yc));pen=true;prev=y;prevX=x}
     const da=fn.dash==='dash'?' stroke-dasharray="2.2 1.3"':fn.dash==='dot'?' stroke-dasharray="0.1 1"':'';
+    const PR=fn.per?periodRange(fn,F,deg,span):null;
+    if(PR){
+      const seg=(a,b)=>{a=Math.max(a,xmin);b=Math.min(b,xmax);if(!(b>a))return'';
+        const n=Math.max(4,Math.round(N*(b-a)/(xmax-xmin)));let s='',pn=false,pv=NaN;
+        for(let i=0;i<=n;i++){const x=a+(b-a)*i/n,y=F(x);
+          if(isNaN(y)){pn=false;pv=NaN;continue}
+          if(pn&&((pv>ymax&&y<ymin)||(pv<ymin&&y>ymax)))pn=false;
+          s+=(pn?'L':'M')+f2(X(x))+' '+f2(Y(Math.min(hi,Math.max(lo,y))));pn=true;pv=y}
+        return s};
+      const dDot=seg(xmin,PR[0])+seg(PR[1],xmax),dSol=seg(PR[0],PR[1]);
+      if(dDot)curves+=`<path d="${dDot}" fill="none" stroke="${fn.color}" stroke-width="0.55" stroke-linecap="round" stroke-dasharray="0.05 1.05"/>`;
+      if(dSol)curves+=`<path d="${dSol}" fill="none" stroke="${fn.color}" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"${da}/>`;
+    }else
     curves+=`<path d="${d}" fill="none" stroke="${fn.color}" stroke-width="0.5" stroke-linejoin="round" stroke-linecap="round"${da}/>`;
     if(g.crit){
       const add=(x,y,kind)=>{if(!isFinite(y)||y<ymin-1e-9||y>ymax+1e-9||x<xmin-1e-9||x>xmax+1e-9)return;
@@ -512,6 +556,7 @@ function sidebar(){
    <label>k<input data-w="k" value="${esc(w.k)}"></label><label>a<input data-w="a" value="${esc(w.a)}"></label>
    <label>b<input data-w="b" value="${esc(w.b)}"></label><label>r<input data-w="r" value="${esc(w.r)}"></label></div>
    <label>Çıktı<select data-w="mode">${opt([['steps','Adım adım (6 grafik: f, m, n, s, g, sonuç)'],['overlay','Tüm adımlar tek grafikte'],['final','Yalnız f ve g']],w.mode)}</select></label>
+   ${ck('data-w="per"',w.per!==false,'Bir periyot düz, diğer kısımlar noktalı')}
    ${ck('data-w="replace"',w.replace,'Mevcut grafiklerin yerine koy')}
    <div class="btns"><button class="pri" data-act="wiz">Grafikleri oluştur</button></div>
    <div class="err" id="wizErr" style="margin-left:0"></div>
@@ -530,7 +575,8 @@ function sidebar(){
   <section><h2>Grafik ${S.sel+1}</h2>
    <label>Başlık (isteğe bağlı)<input data-g="title" value="${esc(g.title)}"></label>
    <div style="font-size:12px;color:#4a5568">Fonksiyonlar</div>
-   ${g.funcs.map((f,i)=>`<div class="fn"><input type="color" data-f="${i}:color" value="${f.color}" title="Renk"><input class="nm" data-f="${i}:name" value="${esc(f.name||'')}" placeholder="y" title="Fonksiyon adı (f, g, m …)"><input class="ex" data-f="${i}:expr" value="${esc(f.expr)}" spellcheck="false" placeholder="ör. 2sin(3x-π/4)+1"><select data-f="${i}:dash" title="Çizgi">${opt([['solid','Düz'],['dash','Kesikli'],['dot','Noktalı']],f.dash)}</select><input type="checkbox" data-f="${i}:show"${f.show?' checked':''} title="Göster"><button data-act="delF" data-i="${i}" title="Sil">×</button></div><div class="err" id="err${i}"></div>`).join('')}
+   ${g.funcs.map((f,i)=>`<div class="fn"><input type="color" data-f="${i}:color" value="${f.color}" title="Renk"><input class="nm" data-f="${i}:name" value="${esc(f.name||'')}" placeholder="y" title="Fonksiyon adı (f, g, m …)"><input class="ex" data-f="${i}:expr" value="${esc(f.expr)}" spellcheck="false" placeholder="ör. 2sin(3x-π/4)+1"><select data-f="${i}:dash" title="Çizgi">${opt([['solid','Düz'],['dash','Kesikli'],['dot','Noktalı']],f.dash)}</select><input type="checkbox" data-f="${i}:show"${f.show?' checked':''} title="Göster"><button data-act="delF" data-i="${i}" title="Sil">×</button></div><div class="err" id="err${i}"></div>
+   <div class="pr"><label class="ck"><input type="checkbox" data-f="${i}:per"${f.per?' checked':''}> Bir periyot düz, kalanı noktalı</label>${f.per?`<span>aralık <input data-f="${i}:p0" value="${esc(f.p0??'')}" placeholder="oto"> – <input data-f="${i}:p1" value="${esc(f.p1??'')}" placeholder="oto"></span>`:''}</div>`).join('')}
    <div class="btns"><button data-act="addF">+ Fonksiyon ekle</button></div>
    <div class="presets">${PRESETS.map(p=>`<button data-act="preset" data-v="${esc(p)}">${esc(pretty(p))}</button>`).join('')}</div>
    <div class="g3"><label>x en küçük<input data-g="xmin" value="${esc(g.xmin)}"></label><label>x en büyük<input data-g="xmax" value="${esc(g.xmax)}"></label><label>x adımı<input data-g="xstep" value="${esc(g.xstep)}"></label>
@@ -574,8 +620,8 @@ side.addEventListener('input',e=>{const t=e.target,v=t.type==='checkbox'?t.check
   const g=S.graphs[S.sel];
   if(t.dataset.g){g[t.dataset.g]=v;checkErrors();soon();
     if(t.dataset.g==='title'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}return}
-  if(t.dataset.f){const [i,k]=t.dataset.f.split(':');g.funcs[+i][k]=v;lastF=+i;checkErrors();soon();
-    if(k==='expr'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}}});
+  if(t.dataset.f){const [i,k]=t.dataset.f.split(':');g.funcs[+i][k]=v;lastF=+i;if(k==='per'){full();return}checkErrors();soon();
+    if(k==='expr'||k==='name'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}}});
 side.addEventListener('focusin',e=>{const f=e.target.dataset.f;if(f)lastF=+f.split(':')[0]});
 side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,G=S.graphs,g=G[S.sel];
@@ -590,7 +636,7 @@ side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
   else if(a==='upG'){if(S.sel>0){[G[S.sel-1],G[S.sel]]=[G[S.sel],G[S.sel-1]];S.sel--}}
   else if(a==='downG'){if(S.sel<G.length-1){[G[S.sel+1],G[S.sel]]=[G[S.sel],G[S.sel+1]];S.sel++}}
   else if(a==='delG'){if(G.length===1){G[0]=newGraph('sin(x)')}else{if(!confirm((S.sel+1)+'. grafik silinsin mi?'))return;G.splice(S.sel,1);S.sel=Math.min(S.sel,G.length-1)}}
-  else if(a==='addF'){g.funcs.push({expr:'',color:COLORS[g.funcs.length%COLORS.length],dash:'solid',show:true});lastF=g.funcs.length-1}
+  else if(a==='addF'){g.funcs.push({expr:'',color:COLORS[g.funcs.length%COLORS.length],dash:'solid',show:true,per:true});lastF=g.funcs.length-1}
   else if(a==='delF'){g.funcs.splice(+b.dataset.i,1);if(!g.funcs.length)g.funcs.push({expr:'',color:COLORS[0],dash:'solid',show:true});lastF=0}
   else if(a==='preset'){const i=Math.min(lastF,g.funcs.length-1);g.funcs[i].expr=b.dataset.v}
   full()});
