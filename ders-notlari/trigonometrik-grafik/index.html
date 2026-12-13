@@ -41,6 +41,11 @@ button.danger{color:#b03a2e}
 .fn .ex{flex:1;min-width:0;font-family:Consolas,monospace}
 .fn select{width:78px;flex:none}
 .fn button{padding:4px 8px;flex:none}
+textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px solid #c5cdd9;border-radius:5px;font:inherit;font-size:13px;resize:vertical}
+.fn .nm{width:34px;flex:none;text-align:center;padding:5px 2px!important}
+.wiz{background:#f3f7fd;border:1px solid #cfdcf0;border-radius:8px;padding:10px 10px 6px;margin-bottom:10px}
+.wf{font-family:"Cambria Math",Cambria,"Times New Roman",serif;font-size:17px;color:var(--acc);text-align:center;margin:2px 0 8px}
+.w5{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;gap:5px}
 .err{color:#b03a2e;font-size:11.5px;min-height:0;margin:2px 0 0 34px}
 .presets{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}
 .presets button{padding:2px 7px;font-size:12px;font-family:"Cambria Math",Cambria,serif}
@@ -232,21 +237,93 @@ function pretty(s){
   let t=String(s).trim().replace(/^\s*(y|f\s*\(\s*x\s*\))\s*=\s*/i,'');
   t=t.replace(/pi/gi,'π').replace(/\*/g,'·').replace(/sqrt/g,'√').replace(/\^2(?![0-9])/g,'²').replace(/\^3(?![0-9])/g,'³')
      .replace(/abs\(([^()]*)\)/g,'|$1|').replace(/-/g,'−').replace(/\s+/g,'');
-  t=t.replace(/([\wπ²³)|°])([+−])/g,'$1 $2 ');
+  t=t.replace(/([\wπ²³)\]|°])([+−])/g,'$1 $2 ');
   return t}
+function fname2(fn){const n=String(fn.name||'').trim();return n?n+'(x)':'y'}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+/* ================= Dönüşümle çizim: g(x) = k·F[a(x+b)] + r ================= */
+const DEFWIZ={fn:'sin',k:'2',a:'2',b:'π/4',r:'1',mode:'steps',replace:true};
+function wizExprs(w){
+  const F=w.fn,k=val(w.k),a=val(w.a),b=val(w.b),r=val(w.r);
+  if([k,a,b,r].some(v=>v===null))throw new Error('k, a, b ve r sayı olmalı (π kullanılabilir: π/3, -2π …).');
+  if(Math.abs(k)<1e-12)throw new Error('k ≠ 0 olmalı.');
+  if(Math.abs(a)<1e-12)throw new Error('a ≠ 0 olmalı.');
+  const is0=v=>Math.abs(v)<1e-12,is1=v=>Math.abs(v-1)<1e-12,isM1=v=>Math.abs(v+1)<1e-12;
+  const neg=s=>/^[-−]/.test(s);
+  const add=(base,s,v)=>is0(v)?base:(neg(s)?base+s:base+'+'+s);
+  const bs=w.b.trim(),as=w.a.trim(),ks=w.k.trim(),rs=w.r.trim();
+  const inner=add('x',bs,b);
+  const fE=F+'(x)',mE=F+'('+inner+')';
+  const ap=/[\/+]/.test(as.replace(/^[-−]/,''))?'('+as+')':as;
+  const argA=is1(a)?null:inner==='x'?(isM1(a)?'-x':ap+'x'):isM1(a)?'-('+inner+')':ap+'('+inner+')';
+  const nE=!argA?mE:inner==='x'?F+'('+argA+')':F+'['+argA+']';
+  const sE=(is1(k)?'':isM1(k)?'-':ks+'·')+nE;
+  const gE=add(sE,rs,r);
+  return{k,a,b,r,fE,mE,nE,sE,gE,arg:argA||inner,is0,is1,isM1}}
+function wizBuild(w,deg){
+  const E=wizExprs(w),{k,a,b,r,is0,is1,isM1}=E,F=w.fn;
+  const U=deg?180:PI,tanLike=F==='tan'||F==='cot',P0=tanLike?U:2*U,T=P0/Math.abs(a);
+  const fv=v=>exact(v,B_VAL)??numTR(v,3), fa=v=>deg?numTR(v,2)+'°':fv(v);
+  const ak=Math.abs(k),aa=Math.abs(a);
+  // x penceresi ve adımı
+  const half=Math.max(2*U,T);let lo=Math.min(0,-b)-half,hi=Math.max(0,-b)+half;
+  const cands=[2,1,1/2,1/4,1/6,1/12].map(c=>c*U),div=(v,c)=>Math.abs(v/c-Math.round(v/c))<1e-9;
+  let st=cands.find(c=>(hi-lo)/c<=24&&div(b,c)&&div(T/4,c))||cands.slice().reverse().find(c=>(hi-lo)/c<=16)||U;
+  lo=Math.floor(lo/st+1e-9)*st;hi=Math.ceil(hi/st-1e-9)*st;
+  const xs=v=>deg?String(+v.toFixed(4)):piStr(v);
+  // y penceresi
+  let ylo,yhi;
+  if(tanLike){ylo=Math.floor(Math.min(-4,r-3*ak));yhi=Math.ceil(Math.max(4,r+3*ak))}
+  else{ylo=Math.floor(Math.min(-1,-ak,r-ak))-1;yhi=Math.ceil(Math.max(1,ak,r+ak))+1}
+  const win={xmin:xs(lo),xmax:xs(hi),xstep:xs(st),ymin:String(ylo),ymax:String(yhi),ystep:(yhi-ylo)<=14?'1':'',
+    grid:'major',legend:'tr',asym:true,crit:false,critLbl:false,blank:false};
+  const REF='#8a94a3',C={f:'#1f4e9c',m:'#117a8b',n:'#8e44ad',s:'#d35400',g:'#c0392b'};
+  const fo=(name,expr,ref)=>({name,expr,color:ref?REF:C[name],dash:ref?'dash':'solid',show:true});
+  const perTxt=deg?(tanLike?'180°':'360°'):(tanLike?'π':'2π');
+  const n1=`f(x) = ${F} x referans fonksiyonudur. Periyodu ${perTxt}, görüntü kümesi ${tanLike?'ℝ':'[−1, 1]'}.`;
+  const n2=is0(b)?'b = 0 olduğundan öteleme yapılmaz: m(x) = f(x).'
+    :`b = ${fa(b)} ${b>0?'> 0':'< 0'} olduğundan f grafiği x ekseni boyunca ${b>0?'negatif':'pozitif'} yönde |b| = ${fa(Math.abs(b))} birim ötelenerek m(x) çizilir.`;
+  let n3=is1(aa)?'|a| = 1 olduğundan sıkıştırma ya da germe yapılmaz.'
+    :aa>1?`|a| = ${fv(aa)} > 1 olduğundan m grafiği yatayda ${fv(aa)} kat sıkıştırılarak n(x) çizilir.`
+    :`0 < |a| = ${fv(aa)} < 1 olduğundan m grafiği yatayda 1/|a| = ${fv(1/aa)} kat gerilerek n(x) çizilir.`;
+  if(a<0)n3+=` a < 0 olduğundan grafik ayrıca x = ${fa(-b)} doğrusuna göre yansır.`;
+  n3+=` Periyot: T = ${perTxt}/|a| = ${fa(T)}.`;
+  let n4=is1(k)?'k = 1 olduğundan değerler değişmez: s(x) = n(x).'
+    :isM1(k)?'k = −1 olduğundan n(x) değerleri −1 katına eşlenir; grafik x eksenine göre yansır.'
+    :`n(x) değerleri k = ${fv(k)} katına eşlenir; grafik düşeyde ${ak>1?fv(ak)+' kat uzar':fv(1/ak)+' kat kısalır'}${k<0?' ve x eksenine göre yansır':''}.`;
+  if(!tanLike)n4+=` Görüntü kümesi [${fv(-ak)}, ${fv(ak)}].`;
+  let n5=is0(r)?'r = 0 olduğundan düşey öteleme yapılmaz: g(x) = s(x).'
+    :`r = ${fv(r)} ${r>0?'> 0':'< 0'} olduğundan s grafiği y ekseni boyunca ${r>0?'pozitif':'negatif'} yönde |r| = ${fv(Math.abs(r))} birim ötelenerek g(x) elde edilir.`;
+  if(!tanLike)n5+=` Görüntü kümesi [${fv(r-ak)}, ${fv(r+ak)}].`;
+  const pz=deg?(F==='tan'?'90° + n·180°':'n·180°'):(F==='tan'?'π/2 + nπ':'nπ');
+  const sum=tanLike
+    ?`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi: ${pretty(E.arg)} ≠ ${pz} (n ∈ ℤ) olan gerçek sayılar; görüntü kümesi ℝ.\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir; en büyük ve en küçük değeri yoktur.`
+    :`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ, görüntü kümesi [r − |k|, r + |k|] = [${fv(r-ak)}, ${fv(r+ak)}].\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir.\n• Maksimum değeri r + |k| = ${fv(r+ak)}, minimum değeri r − |k| = ${fv(r-ak)}.`;
+  const G=(title,funcs,note)=>Object.assign({},win,{title,funcs,note});
+  const t3=is1(aa)?'3. Yatayda değişiklik yok':aa>1?'3. Yatayda sıkıştırma':'3. Yatayda germe';
+  if(w.mode==='overlay')return[G(`g(x) = ${pretty(E.gE)}`,[fo('f',E.fE,true),fo('m',E.mE),fo('n',E.nE),fo('s',E.sE),fo('g',E.gE)],sum)];
+  if(w.mode==='final')return[G(`g(x) = ${pretty(E.gE)}`,[fo('f',E.fE,true),fo('g',E.gE)],sum)];
+  return[G('1. Referans fonksiyon',[fo('f',E.fE)],n1),
+    G('2. Yatay öteleme',[fo('f',E.fE,true),fo('m',E.mE)],n2),
+    G(t3,[fo('m',E.mE,true),fo('n',E.nE)],n3),
+    G('4. Düşeyde k katına eşleme',[fo('n',E.nE,true),fo('s',E.sE)],n4),
+    G('5. Düşey öteleme',[fo('s',E.sE,true),fo('g',E.gE)],n5),
+    G('Sonuç',[fo('f',E.fE,true),fo('g',E.gE)],sum)]}
+function wrapText(s,max){const out=[];String(s).split('\n').forEach(par=>{let line='';
+  par.split(/\s+/).forEach(wd=>{if(!wd)return;if(line&&(line+' '+wd).length>max){out.push(line);line=wd}else line=line?line+' '+wd:wd});
+  out.push(line)});return out}
 
 /* ================= Durum ================= */
 const COLORS=['#1f4e9c','#c0392b','#1e8449','#8e44ad','#d35400','#117a8b'];
 function newGraph(expr,o={}){return Object.assign({title:'',funcs:[{expr,color:COLORS[0],dash:'solid',show:true}],
   xmin:'-2π',xmax:'2π',xstep:'π/2',ymin:'-2',ymax:'2',ystep:'1',grid:'major',legend:'tr',asym:true,crit:false,critLbl:false,blank:false},o)}
-function defaults(){return{title:'Trigonometrik Fonksiyonların Grafikleri',sub:true,orient:'portrait',per:4,unit:'rad',logo:true,pnum:true,frame:true,sel:0,
-  graphs:[newGraph('sin(x)',{title:'Sinüs fonksiyonu'}),newGraph('cos(x)',{title:'Kosinüs fonksiyonu'}),
-          newGraph('tan(x)',{title:'Tanjant fonksiyonu',xmin:'-3π/2',xmax:'3π/2',ymin:'-4',ymax:'4'}),
-          newGraph('cot(x)',{title:'Kotanjant fonksiyonu',xmin:'-π/2',xmax:'5π/2',ymin:'-4',ymax:'4'})]}}
+function defaults(){return{title:'g(x) = k·sin[a(x + b)] + r Fonksiyonunun Grafiği',sub:true,orient:'portrait',per:6,unit:'rad',logo:true,pnum:true,frame:true,sel:0,
+  wiz:Object.assign({},DEFWIZ),graphs:wizBuild(DEFWIZ,false)}}
 let S;
 try{S=JSON.parse(localStorage.getItem('trigGrafik.v1'))}catch(e){}
 if(!S||!Array.isArray(S.graphs)||!S.graphs.length)S=defaults();
+if(!S.wiz)S.wiz=Object.assign({},DEFWIZ);
 let lastF=0;
 
 /* ================= Grafik çizimi (SVG, mm) ================= */
@@ -263,11 +340,15 @@ function graphSVG(g,W,H,deg,frame){
   const id='c'+(++uid);
   const fs=Math.max(2.3,Math.min(3.4,Math.min(W,H)/40));
   const titleH=g.title?fs*2.1:0;
-  const L=fs*2.7,R=4.8,T=titleH+4.6,B=fs*2.3;
+  const nf=fs*0.92,nlh=nf*1.32;
+  const notes=g.note&&String(g.note).trim()?wrapText(g.note,Math.max(20,Math.floor((W-4)/(nf*0.45)))):[];
+  const L=fs*2.7,R=4.8,T=titleH+4.6,B=fs*2.3+(notes.length?notes.length*nlh+1.2:0);
   const px0=L,px1=W-R,py0=T,py1=H-B;
   let o=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Arial, sans-serif">`;
   o+=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"${frame?' stroke="#c4ccd8" stroke-width="0.25" rx="1.5"':''}/>`;
   if(g.title)o+=`<text x="${(px0+px1)/2}" y="${fs*1.55}" text-anchor="middle" font-size="${fs*1.12}" font-weight="700" fill="#1f4e9c">${esc(g.title)}</text>`;
+  if(notes.length){o+=`<g font-size="${nf}" fill="#2b3340">`;
+    notes.forEach((l,i)=>{o+=`<text x="2" y="${(H-1.3-(notes.length-1-i)*nlh).toFixed(2)}">${esc(l)}</text>`});o+='</g>'}
   const xmin=val(g.xmin),xmax=val(g.xmax),ymin=val(g.ymin),ymax=val(g.ymax);
   if(xmin===null||xmax===null||ymin===null||ymax===null||!(xmax>xmin)||!(ymax>ymin)){
     return o+`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="${fs}" fill="#c0392b">Aralık hatalı (min &lt; max olmalı)</text></svg>`}
@@ -369,7 +450,7 @@ function graphSVG(g,W,H,deg,frame){
   // denklem kutusu
   if(g.legend!=='none'&&legend.length){
     const lf=fs*1.05,lh=lf*1.45;
-    const items=legend.map(fn=>'y = '+pretty(fn.expr));
+    const items=legend.map(fn=>fname2(fn)+' = '+pretty(fn.expr));
     const bw=Math.max(...items.map(s=>s.length))*lf*0.5+(g.blank?3:9),bh=items.length*lh+1.6;
     const bx=g.legend.endsWith('r')?px1-bw-1:px0+1, by=g.legend.startsWith('t')?py0+1:py1-bh-1;
     o+=`<rect x="${f2(bx)}" y="${f2(by)}" width="${f2(bw)}" height="${f2(bh)}" rx="0.8" fill="#fff" fill-opacity="0.93" stroke="#b8c1ce" stroke-width="0.18"/>`;
@@ -411,11 +492,27 @@ new ResizeObserver(fitZoom).observe(document.getElementById('pagesWrap'));
 const PRESETS=['sin(x)','cos(x)','tan(x)','cot(x)','sec(x)','csc(x)','arcsin(x)','arccos(x)','arctan(x)','2sin(x)','sin(2x)','sin(x-π/3)','sin(x)+1','|sin(x)|','sin²x','2cos(2x+π/2)-1'];
 const opt=(list,v)=>list.map(([k,t])=>`<option value="${k}"${String(k)===String(v)?' selected':''}>${t}</option>`).join('');
 const ck=(attr,v,t)=>`<label class="ck"><input type="checkbox" ${attr}${v?' checked':''}> ${t}</label>`;
-function glabel(g){return g.title||g.funcs.map(f=>'y = '+pretty(f.expr)).join(' ; ')}
+function glabel(g){return g.title||g.funcs.map(f=>fname2(f)+' = '+pretty(f.expr)).join(' ; ')}
+function glist(g,i){const t=glabel(g);return esc(/^\d+\./.test(t)?t:(i+1)+'. '+t)}
+function wizPreview(){const el=document.getElementById('wizF'),er=document.getElementById('wizErr');if(!el)return;
+  try{const E=wizExprs(S.wiz);el.textContent='g(x) = '+pretty(E.gE);er.textContent=''}
+  catch(e){el.textContent='g(x) = k·'+S.wiz.fn+'[a(x + b)] + r';er.textContent=e.message}}
 function sidebar(){
   if(S.sel>=S.graphs.length)S.sel=S.graphs.length-1;
   const g=S.graphs[S.sel],deg=S.unit==='deg';
+  const w=S.wiz;
   let h=`<h1><img src="${LOGO}" alt="">Trigonometrik Grafik Çizici</h1>
+  <section class="wiz"><h2>Dönüşümle çizim</h2>
+   <div class="wf" id="wizF"></div>
+   <div class="hint">f(x) = ${w.fn} x referans fonksiyonundan adım adım: b ile yatay öteleme → a ile sıkıştırma/germe → k katına eşleme → r ile düşey öteleme.</div>
+   <div class="w5"><label>Fonksiyon<select data-w="fn">${opt([['sin','sin'],['cos','cos'],['tan','tan'],['cot','cot']],w.fn)}</select></label>
+   <label>k<input data-w="k" value="${esc(w.k)}"></label><label>a<input data-w="a" value="${esc(w.a)}"></label>
+   <label>b<input data-w="b" value="${esc(w.b)}"></label><label>r<input data-w="r" value="${esc(w.r)}"></label></div>
+   <label>Çıktı<select data-w="mode">${opt([['steps','Adım adım (6 grafik: f, m, n, s, g, sonuç)'],['overlay','Tüm adımlar tek grafikte'],['final','Yalnız f ve g']],w.mode)}</select></label>
+   ${ck('data-w="replace"',w.replace,'Mevcut grafiklerin yerine koy')}
+   <div class="btns"><button class="pri" data-act="wiz">Grafikleri oluştur</button></div>
+   <div class="err" id="wizErr" style="margin-left:0"></div>
+  </section>
   <section><h2>Sayfa (A4)</h2>
    <label>Başlık<input data-k="title" value="${esc(S.title)}"></label>
    <div class="row"><label>Sayfa yönü<select data-k="orient">${opt([['portrait','Dikey'],['landscape','Yatay']],S.orient)}</select></label>
@@ -424,13 +521,13 @@ function sidebar(){
    ${ck('data-k="sub"',S.sub,'Ad–Soyad / Sınıf satırı')}${ck('data-k="logo"',S.logo,'Logo')}${ck('data-k="pnum"',S.pnum,'Sayfa numarası')}${ck('data-k="frame"',S.frame,'Grafik çerçevesi')}
   </section>
   <section><h2>Grafikler (${S.graphs.length})</h2>
-   <div class="glist">${S.graphs.map((x,i)=>`<button class="gi${i===S.sel?' on':''}" data-act="sel" data-i="${i}">${i+1}. ${esc(glabel(x))}</button>`).join('')}</div>
+   <div class="glist">${S.graphs.map((x,i)=>`<button class="gi${i===S.sel?' on':''}" data-act="sel" data-i="${i}">${glist(x,i)}</button>`).join('')}</div>
    <div class="btns"><button data-act="addG">+ Yeni grafik</button><button data-act="dupG">Kopyala</button><button data-act="upG" title="Yukarı">↑</button><button data-act="downG" title="Aşağı">↓</button><button data-act="delG" class="danger">Sil</button></div>
   </section>
   <section><h2>Grafik ${S.sel+1}</h2>
    <label>Başlık (isteğe bağlı)<input data-g="title" value="${esc(g.title)}"></label>
    <div style="font-size:12px;color:#4a5568">Fonksiyonlar</div>
-   ${g.funcs.map((f,i)=>`<div class="fn"><input type="color" data-f="${i}:color" value="${f.color}" title="Renk"><input class="ex" data-f="${i}:expr" value="${esc(f.expr)}" spellcheck="false" placeholder="ör. 2sin(3x-π/4)+1"><select data-f="${i}:dash" title="Çizgi">${opt([['solid','Düz'],['dash','Kesikli'],['dot','Noktalı']],f.dash)}</select><input type="checkbox" data-f="${i}:show"${f.show?' checked':''} title="Göster"><button data-act="delF" data-i="${i}" title="Sil">×</button></div><div class="err" id="err${i}"></div>`).join('')}
+   ${g.funcs.map((f,i)=>`<div class="fn"><input type="color" data-f="${i}:color" value="${f.color}" title="Renk"><input class="nm" data-f="${i}:name" value="${esc(f.name||'')}" placeholder="y" title="Fonksiyon adı (f, g, m …)"><input class="ex" data-f="${i}:expr" value="${esc(f.expr)}" spellcheck="false" placeholder="ör. 2sin(3x-π/4)+1"><select data-f="${i}:dash" title="Çizgi">${opt([['solid','Düz'],['dash','Kesikli'],['dot','Noktalı']],f.dash)}</select><input type="checkbox" data-f="${i}:show"${f.show?' checked':''} title="Göster"><button data-act="delF" data-i="${i}" title="Sil">×</button></div><div class="err" id="err${i}"></div>`).join('')}
    <div class="btns"><button data-act="addF">+ Fonksiyon ekle</button></div>
    <div class="presets">${PRESETS.map(p=>`<button data-act="preset" data-v="${esc(p)}">${esc(pretty(p))}</button>`).join('')}</div>
    <div class="g3"><label>x en küçük<input data-g="xmin" value="${esc(g.xmin)}"></label><label>x en büyük<input data-g="xmax" value="${esc(g.xmax)}"></label><label>x adımı<input data-g="xstep" value="${esc(g.xstep)}"></label>
@@ -438,6 +535,7 @@ function sidebar(){
    <div class="hint">${deg?'Derece: ör. -360, 360, 90':'π için <b>pi</b> ya da <b>π</b>: ör. -2pi, 3π/2, π/4'}. Adım boşsa otomatik seçilir.</div>
    <div class="row"><label>Izgara<select data-g="grid">${opt([['none','Yok'],['major','Ana çizgiler'],['minor','Kareli (ana + ara)']],g.grid)}</select></label>
    <label>Denklem kutusu<select data-g="legend">${opt([['tr','Sağ üst'],['tl','Sol üst'],['br','Sağ alt'],['bl','Sol alt'],['none','Gösterme']],g.legend)}</select></label></div>
+   <label>Açıklama (grafiğin altına yazılır)<textarea data-g="note" rows="3">${esc(g.note||'')}</textarea></label>
    ${ck('data-g="asym"',g.asym,'Düşey asimptotları göster (tan, cot, sec, csc)')}
    ${ck('data-g="crit"',g.crit,'Sıfırları, tepe ve çukur noktalarını işaretle')}
    ${ck('data-g="critLbl"',g.critLbl,'İşaretli noktaların koordinatlarını yaz')}
@@ -449,7 +547,7 @@ function sidebar(){
    Önizlemede bir grafiğe tıklayınca o grafik seçilir. <b>Yazdır / PDF</b> düğmesi A4 sayfaları verir (yazdırma penceresinde “PDF olarak kaydet” seçilebilir; kenar boşluğu “Yok”, ölçek %100).
   </section>`;
   document.getElementById('side').innerHTML=h;
-  checkErrors();
+  checkErrors();wizPreview();
 }
 function checkErrors(){const g=S.graphs[S.sel],deg=S.unit==='deg';
   g.funcs.forEach((f,i)=>{const el=document.getElementById('err'+i),inp=document.querySelector(`[data-f="${i}:expr"]`);if(!el)return;
@@ -462,20 +560,26 @@ let rt=null;function soon(){clearTimeout(rt);rt=setTimeout(renderPages,120)}
 function full(){sidebar();renderPages()}
 
 function convertUnit(toDeg){S.graphs.forEach(g=>{['xmin','xmax','xstep'].forEach(k=>{const v=val(g[k]);if(v===null)return;
-  g[k]=toDeg?String(+(v*R2D).toFixed(4)):piStr(v*D2R)})})}
+  g[k]=toDeg?String(+(v*R2D).toFixed(4)):piStr(v*D2R)})});
+  const v=val(S.wiz.b);if(v!==null)S.wiz.b=toDeg?String(+(v*R2D).toFixed(4)):piStr(v*D2R)}
 
 const side=document.getElementById('side');
 side.addEventListener('input',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;
+  if(t.dataset.w){S.wiz[t.dataset.w]=v;wizPreview();return}
   if(t.dataset.k){if(t.dataset.k==='unit'){if(v!==S.unit)convertUnit(v==='deg');S.unit=v;full();return}
     S[t.dataset.k]=t.dataset.k==='per'?+v:v;if(t.tagName==='SELECT'||t.type==='checkbox')full();else soon();return}
   const g=S.graphs[S.sel];
   if(t.dataset.g){g[t.dataset.g]=v;checkErrors();soon();
-    if(t.dataset.g==='title'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.textContent=(S.sel+1)+'. '+glabel(g)}return}
+    if(t.dataset.g==='title'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}return}
   if(t.dataset.f){const [i,k]=t.dataset.f.split(':');g.funcs[+i][k]=v;lastF=+i;checkErrors();soon();
-    if(k==='expr'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.textContent=(S.sel+1)+'. '+glabel(g)}}});
+    if(k==='expr'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}}});
 side.addEventListener('focusin',e=>{const f=e.target.dataset.f;if(f)lastF=+f.split(':')[0]});
 side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,G=S.graphs,g=G[S.sel];
+  if(a==='wiz'){let gs;try{gs=wizBuild(S.wiz,S.unit==='deg')}catch(err){wizPreview();return}
+    if(S.wiz.replace){S.graphs=gs;S.sel=0;if(S.wiz.mode==='steps')S.per=6}
+    else{G.splice(S.sel+1,0,...gs);S.sel++}
+    lastF=0;full();if(window.innerWidth<=820)view(true);return}
   if(a==='sel'){S.sel=+b.dataset.i;lastF=0}
   else if(a==='addG'){const deg=S.unit==='deg';G.splice(S.sel+1,0,newGraph('sin(x)',deg?{xmin:'-360',xmax:'360',xstep:'90'}:{}));S.sel++}
   else if(a==='dupG'){G.splice(S.sel+1,0,JSON.parse(JSON.stringify(g)));S.sel++}
