@@ -291,7 +291,7 @@ function wizBuild(w,deg){
   const u0=F==='tan'?-U/2:0,u1=F==='tan'?U/2:F==='cot'?U:2*U;
   const nr=[u0/a-b,u1/a-b].sort((p,q)=>p-q);
   const RG={f:[u0,u1],m:[u0-b,u1-b],n:nr,s:nr,g:nr};
-  const fo=(name,expr,ref)=>{const o={name,expr,color:ref?REF:C[name],dash:ref?'dash':'solid',show:true};
+  const fo=(name,expr,ref)=>{const o={name,expr,color:ref?REF:C[name],dash:ref?'dash':'solid',show:true};if(ref)o.ref=true;
     if(!ref&&w.per!==false){o.per=true;o.p0=xs(RG[name][0]);o.p1=xs(RG[name][1])}return o};
   const perTxt=deg?(tanLike?'180°':'360°'):(tanLike?'π':'2π');
   const n1=`f(x) = ${F} x referans fonksiyonudur. Periyodu ${perTxt}, görüntü kümesi ${tanLike?'ℝ':'[−1, 1]'}.`;
@@ -521,12 +521,14 @@ function graphSVG(g,W,H,deg,frame){
     legend.push(fn);
     if(g.blank)return;
     const F=x=>{const y=f(x);return isFinite(y)?y:NaN};
+    // önceki adımın (gri kesikli) eğrisinin asimptotları çizilmez
+    const doAsym=g.asym&&!(fn.ref||(fn.color==='#8a94a3'&&fn.dash==='dash'));
     let d='',pen=false,prev=NaN,prevX=0;const sx=[],sy=[];
     for(let i=0;i<=N;i++){const x=xmin+(xmax-xmin)*i/N,y=F(x);sx.push(x);sy.push(y);
-      if(isNaN(y)){if(pen&&g.asym&&Math.abs(prev)>span)asyms.push(x);pen=false;prev=NaN;continue}
+      if(isNaN(y)){if(pen&&doAsym&&Math.abs(prev)>span)asyms.push(x);pen=false;prev=NaN;continue}
       if(pen&&((prev>ymax&&y<ymin)||(prev<ymin&&y>ymax))){
         pen=false;
-        if(g.asym){let a=prevX,b=x,sa=Math.sign(prev);
+        if(doAsym){let a=prevX,b=x,sa=Math.sign(prev);
           for(let k=0;k<60;k++){const m=(a+b)/2,v=F(m);if(isNaN(v))break;if(Math.sign(v)===sa)a=m;else b=m}
           const va=F(a),vb=F(b);if(Math.abs(va)>span*20&&Math.abs(vb)>span*20)asyms.push((a+b)/2)}}
       const yc=Math.min(hi,Math.max(lo,y));
@@ -607,7 +609,8 @@ function renderPages(){
   const M=12,top=S.sub?32:26,bottom=PH-(S.pnum?13:9),gap=5;
   const W=(PW-2*M-(c-1)*gap)/c,H=(bottom-top-(r-1)*gap)/r;
   const PG=[];S.graphs.forEach((g,gi)=>{const cur=PG[PG.length-1];
-    if(!cur||cur.length===per||(g.key&&gi>0&&!S.graphs[gi-1].key))PG.push([gi]);else cur.push(gi)});
+    const pv=gi>0?S.graphs[gi-1]:null;
+    if(!cur||cur.length===per||(pv&&((g.key&&!pv.key)||(g.blank&&!pv.blank)||g.pb)))PG.push([gi]);else cur.push(gi)});
   const n=PG.length;let h='';
   for(let pg=0;pg<n;pg++){const isKey=PG[pg].every(gi=>S.graphs[gi].key);
     h+=`<div class="page" style="width:${PW}mm;height:${PH}mm">`;
@@ -731,10 +734,12 @@ side.addEventListener('focusin',e=>{const f=e.target.dataset.f;if(f)lastF=+f.spl
 side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act,G=S.graphs,g=G[S.sel];
   if(a==='wiz'){let gs;try{gs=wizBuild(S.wiz,S.unit==='deg')}catch(err){wizPreview();return}
+    gs[0].pb=true;
     if(S.wiz.replace){S.graphs=gs;S.sel=0;if(S.wiz.mode==='steps')S.per=6;
       if(/^g\(x\) = k·\w+\[a\(x \+ b\)\] \+ r/.test(S.title))S.title=`g(x) = k·${S.wiz.fn}[a(x + b)] + r Fonksiyonunun Grafiği`}
-    else{G.splice(S.sel+1,0,...gs);S.sel++}
-    if(S.wiz.student&&S.wiz.key!==false)makeKey();
+    let hadKey=false;
+    if(!S.wiz.replace){hadKey=S.graphs.some(x=>x.key);S.graphs=S.graphs.filter(x=>!x.key);S.sel=S.graphs.length;S.graphs.push(...gs)}
+    if((S.wiz.student&&S.wiz.key!==false)||hadKey)makeKey();
     lastF=0;full();if(window.innerWidth<=820)view(true);return}
   if(a==='mkKey'){const c=makeKey();S.sel=Math.min(S.sel,S.graphs.length-1);full();
     const m=document.getElementById('keyMsg');if(m)m.textContent=c?c+' grafiğin cevaplı kopyası son sayfalara eklendi.':'Önce bir grafikte “Boş düzlem” seçeneğini işaretleyin.';return}
