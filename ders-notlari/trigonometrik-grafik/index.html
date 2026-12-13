@@ -314,16 +314,49 @@ function wizBuild(w,deg){
       const set=(x0?fa(x0)+' + ':'')+'t·'+fa(T);
       return`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ \\ { ${gen}, t ∈ ℤ } = ℝ \\ { ${set}, t ∈ ℤ }.\n• Görüntü kümesi ℝ'dir.\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Örten fonksiyondur, bire bir değildir.\n• Maksimum ve minimum değeri yoktur.`})()
     :`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ, görüntü kümesi [r − |k|, r + |k|] = [${fv(r-ak)}, ${fv(r+ak)}].\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir.\n• Maksimum değeri r + |k| = ${fv(r+ak)}, minimum değeri r − |k| = ${fv(r-ak)}.`;
-  const G=(title,funcs,note)=>Object.assign({},win,{title,funcs,note});
+  const G=(title,funcs,note,quiz)=>Object.assign({},win,{title,funcs,note,quiz:quiz||'',blank:!!w.student});
+  const gk=tanLike?'':'   Görüntü kümesi: {__26}';
+  const q1='Periyodu: {__20}'+gk,
+    q2='f grafiği x ekseni boyunca {[]pozitif} {[]negatif} yönde {__14} birim ötelenir.',
+    q3='m grafiği yatayda {__12} kat {[]sıkıştırılır} {[]gerilir}.   Periyot: T = {__18}',
+    q4='n(x) değerleri {__12} katına eşlenir.'+gk,
+    q5='s grafiği y ekseni boyunca {[]pozitif} {[]negatif} yönde {__14} birim ötelenir.'+gk;
   const t3=is1(aa)?'3. Yatayda değişiklik yok':aa>1?'3. Yatayda sıkıştırma':'3. Yatayda germe';
   if(w.mode==='overlay')return[G(`g(x) = ${pretty(E.gE)}`,[fo('f',E.fE,true),fo('m',E.mE),fo('n',E.nE),fo('s',E.sE),fo('g',E.gE)],sum)];
   if(w.mode==='final')return[G(`g(x) = ${pretty(E.gE)}`,[fo('f',E.fE,true),fo('g',E.gE)],sum)];
-  return[G('1. Referans fonksiyon',[fo('f',E.fE)],n1),
-    G('2. Yatay öteleme',[fo('f',E.fE,true),fo('m',E.mE)],n2),
-    G(t3,[fo('m',E.mE,true),fo('n',E.nE)],n3),
-    G('4. Düşeyde k katına eşleme',[fo('n',E.nE,true),fo('s',E.sE)],n4),
-    G('5. Düşey öteleme',[fo('s',E.sE,true),fo('g',E.gE)],n5),
+  return[G('1. Referans fonksiyon',[fo('f',E.fE)],n1,q1),
+    G('2. Yatay öteleme',[fo('f',E.fE,true),fo('m',E.mE)],n2,q2),
+    G(w.student?'3. Yatayda sıkıştırma / germe':t3,[fo('m',E.mE,true),fo('n',E.nE)],n3,q3),
+    G('4. Düşeyde k katına eşleme',[fo('n',E.nE,true),fo('s',E.sE)],n4,q4),
+    G('5. Düşey öteleme',[fo('s',E.sE,true),fo('g',E.gE)],n5,q5),
     G('Sonuç',[fo('f',E.fE,true),fo('g',E.gE)],sum)]}
+// Öğrenci alanları: {__25} = 25 mm noktalı boşluk, {[]metin} = onay kutusu
+const QUIZ_GENEL='Tanım kümesi: {__30}   Görüntü kümesi: {__30}\nPeriyodu: {__22}   Maksimum değeri: {__16}   Minimum değeri: {__16}\nBire birlik: {[]Bire birdir}  {[]Bire bir değildir}     Örtenlik: {[]Örtendir}  {[]Örten değildir}';
+const MC=document.createElement('canvas').getContext('2d');MC.font='100px "Segoe UI", Arial, sans-serif';
+const TW=(t,nf)=>MC.measureText(t).width/100*nf;
+function quizLayout(src,width,nf){const lines=[];
+  String(src).split('\n').forEach(par=>{const items=[];
+    par.split(/(\{__\d*\}|\{\[\][^}]*\})/).forEach(p=>{if(!p)return;let m;
+      if(m=p.match(/^\{__(\d*)\}$/))items.push({k:'b',w:Math.min(width,+(m[1]||25))});
+      else if(m=p.match(/^\{\[\]([^}]*)\}$/)){const t=m[1].trim();items.push({k:'c',t,w:nf*1.15+TW(t,nf)+nf*0.4})}
+      else p.split(/(\s+)/).forEach(t=>{if(!t)return;items.push(/^\s+$/.test(t)?{k:'s',w:TW(t,nf)}:{k:'t',t,w:TW(t,nf)})})});
+    let line=[],x=0;
+    items.forEach(it=>{if(it.k==='s'){if(x>0)x+=it.w;return}
+      if(x+it.w>width&&line.length){let carry=[];
+        if(it.k!=='t'){let j=line.length;while(j>0&&line[j-1].k==='t')j--;if(j>0){carry=line.splice(j)}}
+        lines.push(line);line=[];x=0;
+        carry.forEach(c=>{c.x=x;line.push(c);x+=c.w+TW(' ',nf)})}
+      line.push(Object.assign({x},it));x+=it.w});
+    lines.push(line)});
+  return lines}
+function quizSVG(lines,nf,lh,H){let t='',d='',bx='';const n=lines.length;
+  lines.forEach((ln,i)=>{const y=H-1.6-(n-1-i)*lh;
+    ln.forEach(it=>{const x=2+it.x;
+      if(it.k==='t')t+=`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}">${esc(it.t)}</text>`;
+      else if(it.k==='b')d+=`M${(x+0.4).toFixed(2)} ${(y+0.5).toFixed(2)}H${(x+it.w-0.4).toFixed(2)}`;
+      else{const s=nf*0.82;bx+=`<rect x="${x.toFixed(2)}" y="${(y-s*0.9).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" rx="0.2"/>`;
+        t+=`<text x="${(x+nf*1.15).toFixed(2)}" y="${y.toFixed(2)}">${esc(it.t)}</text>`}})});
+  return`<g font-size="${nf}" fill="#1d2533">${t}</g><path d="${d}" stroke="#555" stroke-width="0.25" stroke-dasharray="0.25 0.75" stroke-linecap="round" fill="none"/><g fill="#fff" stroke="#333" stroke-width="0.25">${bx}</g>`}
 function wrapText(s,max){const out=[];String(s).split('\n').forEach(par=>{let line='';
   par.split(/\s+/).forEach(wd=>{if(!wd)return;if(line&&(line+' '+wd).length>max){out.push(line);line=wd}else line=line?line+' '+wd:wd});
   out.push(line)});return out}
@@ -378,14 +411,17 @@ function graphSVG(g,W,H,deg,frame){
   const fs=Math.max(2.3,Math.min(3.4,Math.min(W,H)/40));
   const titleH=g.title?fs*2.1:0;
   const nf=fs*0.92,nlh=nf*1.32;
-  const notes=g.note&&String(g.note).trim()?wrapText(g.note,Math.max(20,Math.floor((W-4)/(nf*0.45)))):[];
-  const L=fs*2.7,R=4.8,T=titleH+4.6,B=fs*2.3+(notes.length?notes.length*nlh+1.2:0);
+  const qsrc=g.blank&&!g.noQuiz?(String(g.quiz||'').trim()||QUIZ_GENEL):'';
+  const qf=nf,qlh=qf*2.15,qlines=qsrc?quizLayout(qsrc,W-4,qf):[];
+  const notes=!g.blank&&g.note&&String(g.note).trim()?wrapText(g.note,Math.max(20,Math.floor((W-4)/(nf*0.45)))):[];
+  const L=fs*2.7,R=4.8,T=titleH+4.6,B=fs*2.3+(notes.length?notes.length*nlh+1.2:0)+(qlines.length?qlines.length*qlh+0.6:0);
   const px0=L,px1=W-R,py0=T,py1=H-B;
   let o=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Arial, sans-serif">`;
   o+=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"${frame?' stroke="#c4ccd8" stroke-width="0.25" rx="1.5"':''}/>`;
   if(g.title)o+=`<text x="${(px0+px1)/2}" y="${fs*1.55}" text-anchor="middle" font-size="${fs*1.12}" font-weight="700" fill="#1f4e9c">${esc(g.title)}</text>`;
   if(notes.length){o+=`<g font-size="${nf}" fill="#2b3340">`;
     notes.forEach((l,i)=>{o+=`<text x="2" y="${(H-1.3-(notes.length-1-i)*nlh).toFixed(2)}">${esc(l)}</text>`});o+='</g>'}
+  if(qlines.length)o+=quizSVG(qlines,qf,qlh,H);
   const xmin=val(g.xmin),xmax=val(g.xmax),ymin=val(g.ymin),ymax=val(g.ymax);
   if(xmin===null||xmax===null||ymin===null||ymax===null||!(xmax>xmin)||!(ymax>ymin)){
     return o+`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="${fs}" fill="#c0392b">Aralık hatalı (min &lt; max olmalı)</text></svg>`}
@@ -567,6 +603,7 @@ function sidebar(){
    <label>b<input data-w="b" value="${esc(w.b)}"></label><label>r<input data-w="r" value="${esc(w.r)}"></label></div>
    <label>Çıktı<select data-w="mode">${opt([['steps','Adım adım (6 grafik: f, m, n, s, g, sonuç)'],['overlay','Tüm adımlar tek grafikte'],['final','Yalnız f ve g']],w.mode)}</select></label>
    ${ck('data-w="per"',w.per!==false,'Bir periyot düz, diğer kısımlar noktalı')}
+   ${ck('data-w="student"',w.student,'Öğrenci kâğıdı: eğriler gizli, özellikler boş (öğrenci doldurur)')}
    ${ck('data-w="replace"',w.replace,'Mevcut grafiklerin yerine koy')}
    <div class="btns"><button class="pri" data-act="wiz">Grafikleri oluştur</button></div>
    <div class="err" id="wizErr" style="margin-left:0"></div>
@@ -599,6 +636,9 @@ function sidebar(){
    ${ck('data-g="crit"',g.crit,'Sıfırları, tepe ve çukur noktalarını işaretle')}
    ${ck('data-g="critLbl"',g.critLbl,'İşaretli noktaların koordinatlarını yaz')}
    ${ck('data-g="blank"',g.blank,'Boş düzlem — eğriyi gizle (öğrenci çizer)')}
+   ${g.blank?`${ck('data-g="noQuiz"',!g.noQuiz?false:true,'Doldurulacak alanları gösterme')}
+   ${g.noQuiz?'':`<label>Öğrencinin dolduracağı alanlar<textarea data-g="quiz" rows="4" placeholder="Boş bırakılırsa nitel özellikler formu kullanılır">${esc(g.quiz||'')}</textarea></label>
+   <div class="hint"><code>{__25}</code> 25 mm noktalı boşluk · <code>{[]Bire birdir}</code> onay kutusu · Boş bırakılırsa: Tanım kümesi, Görüntü kümesi, Periyot, Maks./Min. değer, Bire birlik, Örtenlik. <button data-act="qdef" type="button">Formu yaz</button></div>`}`:''}
   </section>
   <section class="help"><h2>Yazım</h2>
    <code>2sin(3x-π/4)+1</code> · <code>sin²x</code> · <code>cos x</code> · <code>sin2x</code> = sin(2x) · <code>|sin x|</code> · <code>sin^-1(x)</code> = arcsin<br>
@@ -628,7 +668,7 @@ side.addEventListener('input',e=>{const t=e.target,v=t.type==='checkbox'?t.check
   if(t.dataset.k){if(t.dataset.k==='unit'){if(v!==S.unit)convertUnit(v==='deg');S.unit=v;full();return}
     S[t.dataset.k]=t.dataset.k==='per'?+v:v;if(t.tagName==='SELECT'||t.type==='checkbox')full();else soon();return}
   const g=S.graphs[S.sel];
-  if(t.dataset.g){g[t.dataset.g]=v;checkErrors();soon();
+  if(t.dataset.g){g[t.dataset.g]=v;if(t.dataset.g==='blank'||t.dataset.g==='noQuiz'){full();return}checkErrors();soon();
     if(t.dataset.g==='title'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}return}
   if(t.dataset.f){const [i,k]=t.dataset.f.split(':');g.funcs[+i][k]=v;lastF=+i;if(k==='per'){full();return}checkErrors();soon();
     if(k==='expr'||k==='name'){const b=side.querySelector(`.gi[data-i="${S.sel}"]`);if(b)b.innerHTML=glist(g,S.sel)}}});
@@ -640,6 +680,7 @@ side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
       if(/^g\(x\) = k·\w+\[a\(x \+ b\)\] \+ r/.test(S.title))S.title=`g(x) = k·${S.wiz.fn}[a(x + b)] + r Fonksiyonunun Grafiği`}
     else{G.splice(S.sel+1,0,...gs);S.sel++}
     lastF=0;full();if(window.innerWidth<=820)view(true);return}
+  if(a==='qdef'){g.quiz=QUIZ_GENEL.replace(/\\n/g,'\n');full();return}
   if(a==='sel'){S.sel=+b.dataset.i;lastF=0}
   else if(a==='addG'){const deg=S.unit==='deg';G.splice(S.sel+1,0,newGraph('sin(x)',deg?{xmin:'-360',xmax:'360',xstep:'90'}:{}));S.sel++}
   else if(a==='dupG'){G.splice(S.sel+1,0,JSON.parse(JSON.stringify(g)));S.sel++}
