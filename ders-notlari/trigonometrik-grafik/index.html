@@ -72,7 +72,7 @@ textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px soli
 .pan svg{display:block}
 .pan.sel{outline:.6mm dashed #e67e22;outline-offset:.8mm}
 .mtabs{display:none}
-@media (max-width:820px){
+@media screen and (max-width:820px){
   .app{flex-direction:column;height:auto;min-height:100vh}
   .mtabs{display:flex;position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line)}
   .mtabs button{flex:1;border:0;border-radius:0;padding:12px;font-size:15px;font-weight:600;color:#5b6678;background:#fff}
@@ -98,8 +98,9 @@ textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px soli
   aside,.toolbar{display:none!important}
   body{background:#fff}
   .app{display:block;height:auto}
-  main{overflow:visible;display:block}
+  main{overflow:visible;display:block!important}
   #pagesWrap{padding:0}
+  html,body{margin:0;padding:0}
   #pages{zoom:1!important}
   .page{margin:0;box-shadow:none;break-after:page}
   .page:last-child{break-after:auto}
@@ -316,7 +317,7 @@ function wizBuild(w,deg){
       return`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ \\ { ${gen}, t ∈ ℤ } = ℝ \\ { ${set}, t ∈ ℤ }.\n• Görüntü kümesi ℝ'dir.\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Örten fonksiyondur, bire bir değildir.\n• Maksimum ve minimum değeri yoktur.`})()
     :`g(x) = ${pretty(E.gE)} için nitel özellikler:\n• Tanım kümesi ℝ, görüntü kümesi [r − |k|, r + |k|] = [${fv(r-ak)}, ${fv(r+ak)}].\n• Periyodu T = ${perTxt}/|a| = ${fa(T)}.\n• Bire bir değildir, örten değildir.\n• Maksimum değeri r + |k| = ${fv(r+ak)}, minimum değeri r − |k| = ${fv(r-ak)}.`;
   const G=(title,funcs,note,quiz)=>Object.assign({},win,{title,funcs,note,quiz:quiz||'',blank:!!w.student});
-  const gk=tanLike?'':'   Görüntü kümesi: {__26}';
+  const gk=tanLike?'':'   Görüntü kümesi: {__26}';
   const q1='Periyodu: {__20}'+gk,
     q2='f grafiği x ekseni boyunca {[]pozitif} {[]negatif} yönde {__14} birim ötelenir.',
     q3='m grafiği yatayda {__12} kat {[]sıkıştırılır} {[]gerilir}.   Periyot: T = {__18}',
@@ -332,7 +333,7 @@ function wizBuild(w,deg){
     G('5. Düşey öteleme',[fo('s',E.sE,true),fo('g',E.gE)],n5,q5),
     G('Sonuç',[fo('f',E.fE,true),fo('g',E.gE)],sum)]}
 // Öğrenci alanları: {__25} = 25 mm noktalı boşluk, {[]metin} = onay kutusu
-const QUIZ_GENEL='Tanım kümesi: {__30}   Görüntü kümesi: {__30}\nPeriyodu: {__22}   Maksimum değeri: {__16}   Minimum değeri: {__16}\nBire birlik: {[]Bire birdir}  {[]Bire bir değildir}     Örtenlik: {[]Örtendir}  {[]Örten değildir}';
+const QUIZ_GENEL='Tanım kümesi: {__30}   Görüntü kümesi: {__30}\nPeriyodu: {__22}   Maksimum değeri: {__16}   Minimum değeri: {__16}\nBire birlik: {[]Bire birdir}  {[]Bire bir değildir}     Örtenlik: {[]Örtendir}  {[]Örten değildir}';
 const MC=document.createElement('canvas').getContext('2d');MC.font='100px "Segoe UI", Arial, sans-serif';
 const TW=(t,nf)=>MC.measureText(t).width/100*nf;
 function quizLayout(src,width,nf){const lines=[];
@@ -340,7 +341,7 @@ function quizLayout(src,width,nf){const lines=[];
     par.split(/(\{__\d*\}|\{\[\][^}]*\})/).forEach(p=>{if(!p)return;let m;
       if(m=p.match(/^\{__(\d*)\}$/))items.push({k:'b',w:Math.min(width,+(m[1]||25))});
       else if(m=p.match(/^\{\[\]([^}]*)\}$/)){const t=m[1].trim();items.push({k:'c',t,w:nf*1.15+TW(t,nf)+nf*0.4})}
-      else p.split(/(\s+)/).forEach(t=>{if(!t)return;items.push(/^\s+$/.test(t)?{k:'s',w:TW(t,nf)}:{k:'t',t,w:TW(t,nf)})})});
+      else p.split(/( +)/).forEach(t=>{if(!t)return;items.push(/^ +$/.test(t)?{k:'s',w:TW(t,nf)}:{k:'t',t,w:TW(t,nf)})})});
     let line=[],x=0;
     items.forEach(it=>{if(it.k==='s'){if(x>0)x+=it.w;return}
       if(x+it.w>width&&line.length){let carry=[];
