@@ -47,6 +47,9 @@ textarea{display:block;width:100%;margin-top:2px;padding:5px 7px;border:1px soli
 .pr input:not([type=checkbox]){width:62px;padding:3px 5px!important;font-size:12px!important}
 .fn .nm{width:34px;flex:none;text-align:center;padding:5px 2px!important}
 .wiz{background:#f3f7fd;border:1px solid #cfdcf0;border-radius:8px;padding:10px 10px 6px;margin-bottom:10px}
+.rules{font-size:12px;color:#33404f;margin:0 0 8px;background:#fff;border:1px solid #dbe4f2;border-radius:6px;padding:4px 8px}
+.rules summary{cursor:pointer;font-weight:600;color:var(--acc);padding:2px 0}
+.rules ol{margin:4px 0 2px;padding-left:18px;line-height:1.45}.rules li{margin-bottom:3px}
 .wf{font-family:"Cambria Math",Cambria,"Times New Roman",serif;font-size:17px;color:var(--acc);text-align:center;margin:2px 0 8px}
 .w5{display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr 1fr;gap:5px}
 .err{color:#b03a2e;font-size:11.5px;min-height:0;margin:2px 0 0 34px}
@@ -541,6 +544,13 @@ const opt=(list,v)=>list.map(([k,t])=>`<option value="${k}"${String(k)===String(
 const ck=(attr,v,t)=>`<label class="ck"><input type="checkbox" ${attr}${v?' checked':''}> ${t}</label>`;
 function glabel(g){return g.title||g.funcs.map(f=>fname2(f)+' = '+pretty(f.expr)).join(' ; ')}
 function glist(g,i){const t=glabel(g);return esc(/^\d+\./.test(t)?t:(i+1)+'. '+t)}
+function wizRules(F,deg){
+  const P=F==='tan'||F==='cot'?(deg?'180°':'π'):(deg?'360°':'2π');
+  return`<ol>
+   <li><b>f(x) = ${F} x</b> referans fonksiyonu; <b>b &gt; 0</b> ise x ekseni boyunca negatif yönde, <b>b &lt; 0</b> ise pozitif yönde |b| birim ötelenerek <b>m(x) = ${F}(x + b)</b> çizilir.</li>
+   <li>m(x) grafiği yatayda; <b>|a| &gt; 1</b> ise |a| kat sıkıştırılarak, <b>0 &lt; |a| &lt; 1</b> ise 1/|a| kat gerilerek <b>n(x) = ${F}[a(x + b)]</b> çizilir. Periyot <b>T = ${P}/|a|</b>.</li>
+   <li>n(x) değerleri k katına eşlenerek <b>s(x) = k·${F}[a(x + b)]</b> çizilir.</li>
+   <li>s(x) y ekseni boyunca; <b>r &gt; 0</b> ise pozitif, <b>r &lt; 0</b> ise negatif yönde |r| birim ötelenerek <b>g(x) = k·${F}[a(x + b)] + r</b> elde edilir.</li></ol>`}
 function wizPreview(){const el=document.getElementById('wizF'),er=document.getElementById('wizErr');if(!el)return;
   try{const E=wizExprs(S.wiz);el.textContent='g(x) = '+pretty(E.gE);er.textContent=''}
   catch(e){el.textContent='g(x) = k·'+S.wiz.fn+'[a(x + b)] + r';er.textContent=e.message}}
@@ -551,7 +561,7 @@ function sidebar(){
   let h=`<h1><img src="${LOGO}" alt="">Trigonometrik Grafik Çizici</h1>
   <section class="wiz"><h2>Dönüşümle çizim</h2>
    <div class="wf" id="wizF"></div>
-   <div class="hint">f(x) = ${w.fn} x referans fonksiyonundan adım adım: b ile yatay öteleme → a ile sıkıştırma/germe → k katına eşleme → r ile düşey öteleme.</div>
+   <details class="rules" open><summary>Kitaptaki adımlar (${w.fn})</summary>${wizRules(w.fn,S.unit==='deg')}</details>
    <div class="w5"><label>Fonksiyon<select data-w="fn">${opt([['sin','sin'],['cos','cos'],['tan','tan'],['cot','cot']],w.fn)}</select></label>
    <label>k<input data-w="k" value="${esc(w.k)}"></label><label>a<input data-w="a" value="${esc(w.a)}"></label>
    <label>b<input data-w="b" value="${esc(w.b)}"></label><label>r<input data-w="r" value="${esc(w.r)}"></label></div>
@@ -614,7 +624,7 @@ function convertUnit(toDeg){S.graphs.forEach(g=>{['xmin','xmax','xstep'].forEach
 
 const side=document.getElementById('side');
 side.addEventListener('input',e=>{const t=e.target,v=t.type==='checkbox'?t.checked:t.value;
-  if(t.dataset.w){S.wiz[t.dataset.w]=v;wizPreview();return}
+  if(t.dataset.w){S.wiz[t.dataset.w]=v;if(t.dataset.w==='fn'){sidebar();return}wizPreview();return}
   if(t.dataset.k){if(t.dataset.k==='unit'){if(v!==S.unit)convertUnit(v==='deg');S.unit=v;full();return}
     S[t.dataset.k]=t.dataset.k==='per'?+v:v;if(t.tagName==='SELECT'||t.type==='checkbox')full();else soon();return}
   const g=S.graphs[S.sel];
